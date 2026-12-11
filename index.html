@@ -98,6 +98,8 @@ table.g{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-n
 .g td.m1{color:var(--A)}.g td.m2{color:var(--B)}.g td.m3{color:var(--C)}
 .g td.k i{font-style:normal;font-size:13px;color:var(--ink);vertical-align:super;margin-left:1px}
 .g td.k .po{font-size:13px;color:var(--mut)}
+.g td.k .l1{color:var(--A)}.g td.k .l2{color:var(--B)}.g td.k .l3{color:var(--C)}.g td.k.mx{font-size:16px}
+.g td.k.app{outline-style:dashed!important}.g td.k.lst{box-shadow:inset 0 0 0 2px var(--mut)}
 .g td.k.bad{background:light-dark(#ffe3de,#4a1f1a)!important}
 .g td.k.sel{outline:3px solid var(--bar);outline-offset:-3px;background:var(--sel)!important}
 :root[data-theme=dark] .g td.k.sel{outline-color:#9be27a}
@@ -116,7 +118,7 @@ table.g{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-n
 <main id="v-entry" class="band">
   <div class="tools">
     <div class="rt" id="rtE"></div>
-    <div class="legend"><span><b style="color:var(--A)">A</b> = 1</span><span><b style="color:var(--B)">B</b> = 2</span><span><b style="color:var(--C)">C</b> = 3</span><span><b>+</b> polévka, <b>P</b> jen polévka</span><span>0 / mezerník = nic · P = přepnout polévku · šipky · Ctrl+Z zpět</span></div>
+    <div class="legend"><span><b style="color:var(--A)">A</b> = 1</span><span><b style="color:var(--B)">B</b> = 2</span><span><b style="color:var(--C)">C</b> = 3</span><span><b>+</b> polévka (++ dvě), <b>P</b> jen polévka</span><span>Numerická klávesnice: 1 2 3 menu · 0 nic · <b>,</b> polévka k právě zadanému · <b>+</b> další menu do stejného dne · <b>−</b> zpět</span></div>
   </div>
   <div class="gw" id="gw"><div class="empty">Načítám data…</div></div>
   <div class="stat" id="stat"></div>
@@ -126,7 +128,8 @@ table.g{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-n
   <button data-k="1" class="k1">A<kbd>1</kbd></button>
   <button data-k="2" class="k2">B<kbd>2</kbd></button>
   <button data-k="3" class="k3">C<kbd>3</kbd></button>
-  <button data-k="p">+P<kbd>polévka</kbd></button>
+  <button data-k="plus">+<kbd>další menu</kbd></button>
+  <button data-k="p">, P<kbd>polévka</kbd></button>
   <span class="sp"></span>
   <button id="dirB" title="Směr posunu po zadání">↓ <kbd>po dnech</kbd></button>
   <button id="skipB" title="Přeskakovat víkendy a svátky">Víkendy <kbd>zadávat</kbd></button>
@@ -202,7 +205,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .modal input[type=checkbox]{width:20px;height:20px;min-height:0}
 </style>
 <main id="v-people" class="band hide">
-  <div class="tools"><div class="rt" id="rtP"></div><button class="pri" id="pAdd">+ Přidat strávníka</button></div>
+  <div class="tools"><div class="rt" id="rtP"></div><div class="row"><input type="search" id="pQ" placeholder="Hledat jméno nebo adresu…" aria-label="Hledat strávníka" style="width:min(280px,100%)"><button class="pri" id="pAdd">+ Přidat strávníka</button></div></div>
   <div class="plist scroll" id="pBody"></div>
 </main>
 
@@ -259,10 +262,15 @@ const rName=id=>(routes().find(r=>r.id===id)||{name:id}).name;
 const custsOf=(rid,all)=>S.custs.filter(c=>c.r===rid&&(all||c.act!==false)).sort((a,b)=>(a.o||0)-(b.o||0));
 const oid=cid=>S.month+'_'+cid;
 function od(cid){const id=oid(cid);return Object.assign({},S.orders.get(cid)||{},S.infl.get(id)||{},S.pend.get(id)||{})}
-function cell(c,d,o){o=o||od(c.id);const m=+o['d'+d]||0,so=o['s'+d];const ov=so===0||so===1;return{m,s:ov?so:(c.sp&&m>0?1:0),ov}}
+const msOf=v=>String(v??'').replace(/[^1-3]/g,'').split('').map(Number);
+function cell(c,d,o){o=o||od(c.id);const ms=msOf(o['d'+d]),so=o['s'+d];const ov=Number.isInteger(so)&&so>=0;return{ms,m:ms[0]||0,s:ov?so:(c.sp?ms.length:0),ov}}
+const mTxt=x=>x.ms.length?x.ms.map(m=>LET[m]).join(''):'';
+const cTxt=x=>x.ms.length?mTxt(x)+'+'.repeat(x.s):(x.s?(x.s>1?x.s:'')+'P':'');
+const costX=(x,d)=>x.ms.reduce((a,m)=>a+pr(d)[m-1]-SP(),0)+x.s*SP();
+const badX=(x,d)=>x.ms.some(m=>!pr(d)[m-1]);
 const cost=(m,s,d)=>(m?pr(d)[m-1]-SP():0)+(s?SP():0);
-function tot(d,rid){const t={A:0,B:0,C:0,P:0,K:0};for(const c of S.custs){if(rid&&c.r!==rid)continue;const x=cell(c,d);if(x.m)t[LET[x.m]]++;if(x.s)t.P++;t.K+=cost(x.m,x.s,d)}return t}
-function custSum(c){const o=od(c.id),t={A:0,B:0,C:0,P:0,n:0,K:0};for(let d=1;d<=dim();d++){const x=cell(c,d,o);if(x.m){t[LET[x.m]]++;t.n++}if(x.s)t.P++;t.K+=cost(x.m,x.s,d)}return t}
+function tot(d,rid){const t={A:0,B:0,C:0,P:0,K:0};for(const c of S.custs){if(rid&&c.r!==rid)continue;const x=cell(c,d);for(const m of x.ms)t[LET[m]]++;t.P+=x.s;t.K+=costX(x,d)}return t}
+function custSum(c){const o=od(c.id),t={A:0,B:0,C:0,P:0,n:0,K:0};for(let d=1;d<=dim();d++){const x=cell(c,d,o);for(const m of x.ms){t[LET[m]]++;t.n++}t.P+=x.s;t.K+=costX(x,d)}return t}
 
 /* ---------- ukládání ---------- */
 const timers={};
@@ -280,22 +288,24 @@ async function saveDoc(path,data,merge){try{const r=db.doc(path);merge?await r.s
 function toast(t){const m=$('#msg');m.textContent=t;m.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.add('hide'),5000)}
 
 /* ---------- zadávání ---------- */
-function setCell(c,d,ch){
-  const x=cell(c,d),o=od(c.id),prev={c:c.id,d,dv:o['d'+d]??0,sv:o['s'+d]??null};
-  let f;
-  if(ch==='p'){const ns=x.s?0:1;const def=c.sp&&x.m>0?1:0;f={['s'+d]:ns===def?null:ns}}
-  else f={['d'+d]:+ch,['s'+d]:null};
-  if(o['d'+d]===f['d'+d]&&(o['s'+d]??null)===f['s'+d])return;
-  S.undo.push(prev);if(S.undo.length>300)S.undo.shift();
-  put(c.id,f);
-}
+function store(c,d,ms,so){const o=od(c.id),dv=ms.length>1?ms.join(''):(ms[0]||0);const f={['d'+d]:dv,['s'+d]:so};
+  if((o['d'+d]??0)==dv&&(o['s'+d]??null)===so)return;
+  S.undo.push({c:c.id,d,dv:o['d'+d]??0,sv:o['s'+d]??null});if(S.undo.length>300)S.undo.shift();put(c.id,f)}
+function setCell(c,d,ch){const x=cell(c,d);
+  if(ch==='p'){const n=Math.max(1,x.ms.length);let ns;if(c.sp){ns=x.s<=0?n:x.s-1}else{ns=x.s>=n?0:x.s+1}const def=c.sp?x.ms.length:0;store(c,d,x.ms,ns===def?null:ns);return}
+  if(ch==='0'){store(c,d,[],null);return}
+  if(S.append&&x.ms.length<4){store(c,d,[...x.ms,+ch],x.ov?x.s:null);return}
+  store(c,d,[+ch],null)}
 function undo(){const u=S.undo.pop();if(!u)return;const c=S.custs.find(x=>x.id===u.c);if(!c)return;put(u.c,{['d'+u.d]:u.dv,['s'+u.d]:u.sv});S.sel={c:u.c,d:u.d};S.scroll=true;render()}
 function move(dr,dc){const cs=custsOf(S.route);if(!cs.length)return;let ci=Math.max(0,cs.findIndex(c=>c.id===S.sel.c)),d=S.sel.d;const n=dim();
   if(dr){let g=0;do{d+=dr;if(d>n){d=1;ci=(ci+1)%cs.length}if(d<1){d=n;ci=(ci-1+cs.length)%cs.length}}while(S.skip&&off(d)&&++g<40)}
   if(dc){ci+=dc;if(ci>=cs.length){ci=0;d=Math.min(n,d+1)}if(ci<0){ci=cs.length-1;d=Math.max(1,d-1)}}
   S.sel={c:cs[ci].id,d};S.scroll=true;render()}
 const adv=()=>S.dir==='down'?move(1,0):move(0,1);
-function apply(ch){if(!S.ready)return toast('Počkejte, načítají se data z cloudu…');const c=S.custs.find(x=>x.id===S.sel.c);if(!c)return;setCell(c,S.sel.d,ch);if(ch!=='p')adv();else render()}
+function apply(ch){if(!S.ready)return toast('Počkejte, načítají se data z cloudu…');
+  if(ch==='plus'){if(S.last){S.sel={c:S.last.c,d:S.last.d};S.scroll=true}S.append=true;render();return}
+  if(ch==='p'){const t=S.last||S.sel;const c=S.custs.find(x=>x.id===t.c);if(c)setCell(c,t.d,'p');render();return}
+  const c=S.custs.find(x=>x.id===S.sel.c);if(!c)return;setCell(c,S.sel.d,ch);S.append=false;S.last={c:c.id,d:S.sel.d};adv()}
 
 function drawEntry(){
   const gw=$('#gw'),cs=custsOf(S.route),n=dim();
@@ -304,13 +314,13 @@ function drawEntry(){
   if(!cs.some(c=>c.id===S.sel.c))S.sel.c=cs[0].id;if(S.sel.d>n)S.sel.d=n;
   const ods=new Map(cs.map(c=>[c.id,od(c.id)]));
   let h='<table class="g"><thead><tr><th class="cor">Den</th>';
-  for(const c of cs)h+=`<th><div class="nm" data-edit="${esc(c.id)}">${esc(c.n)}</div><div class="ad">${esc(c.a)}</div><button class="spb${c.sp?' on':''}" data-sp="${esc(c.id)}" title="Polévka ke každému menu">${c.sp?'s polévkou':'bez polévky'}</button></th>`;
+  for(const c of cs)h+=`<th><div class="nm" data-edit="${esc(c.id)}">${esc(c.n)}</div><div class="ad">${esc(c.a)}</div><button class="spb${c.sp?' on':''}" data-sp="${esc(c.id)}" title="Polévka ke každému menu">${c.sp?'s polévkou':'polévka ručně'}</button></th>`;
   h+='</tr></thead><tbody>';
   for(let d=1;d<=n;d++){const p=pr(d),ho=hol(d);
     h+=`<tr class="${off(d)?'we':''}${ho?' hol':''}${d===S.sel.d?' cur':''}"><th title="${esc(ho)}"><b>${d}</b><small>${WD[wd(d)]}${ho?' ✶':''}</small></th>`;
-    for(const c of cs){const x=cell(c,d,ods.get(c.id)),sel=c.id===S.sel.c&&d===S.sel.d,bad=x.m&&!p[x.m-1];
-      const t=x.m?LET[x.m]+(x.s?'<i>+</i>':''):(x.s?'<span class="po">P</span>':'');
-      h+=`<td class="k m${x.m}${sel?' sel':''}${bad?' bad':''}" data-c="${esc(c.id)}" data-d="${d}">${t}</td>`}
+    for(const c of cs){const x=cell(c,d,ods.get(c.id)),sel=c.id===S.sel.c&&d===S.sel.d,bad=badX(x,d),lst=S.last&&S.last.c===c.id&&S.last.d===d;
+      const t=x.ms.length?x.ms.map(m=>`<span class="l${m}">${LET[m]}</span>`).join('')+(x.s?'<i>'+'+'.repeat(x.s)+'</i>':''):(x.s?'<span class="po">'+(x.s>1?x.s:'')+'P</span>':'');
+      h+=`<td class="k m${x.ms.length>1?'x':x.m}${sel?' sel':''}${sel&&S.append?' app':''}${lst&&!sel?' lst':''}${bad?' bad':''}" data-c="${esc(c.id)}" data-d="${d}">${t}</td>`}
     h+='</tr>'}
   h+='</tbody><tfoot><tr><th>Celkem</th>';
   for(const c of cs){const t=custSum(c);h+=`<td><b>${t.n}</b>× · ${t.K.toLocaleString('cs')} Kč</td>`}
@@ -318,8 +328,8 @@ function drawEntry(){
   const st=gw.scrollTop,sl=gw.scrollLeft;gw.innerHTML=h;gw.scrollTop=st;gw.scrollLeft=sl;
   if(S.scroll){S.scroll=false;const el=gw.querySelector('td.sel');if(el)el.scrollIntoView({block:'nearest',inline:'nearest'})}
   const c=cs.find(x=>x.id===S.sel.c),x=cell(c,S.sel.d),t=tot(S.sel.d,S.route),a=tot(S.sel.d),p=pr(S.sel.d);
-  const what=x.m?'menu '+LET[x.m]+(x.s?' s polévkou':' bez polévky'):x.s?'jen polévka':'nic';
-  $('#stat').innerHTML=`<span><b>${esc(c.n)}</b> · ${dLabel(S.sel.d)}${hol(S.sel.d)?' ('+esc(hol(S.sel.d))+')':''} → ${what}${x.m||x.s?' · '+cost(x.m,x.s,S.sel.d)+' Kč':''}${x.m&&!p[x.m-1]?' · <b style="color:var(--acc)">menu '+LET[x.m]+' se ten den nevaří</b>':''}</span>
+  const sw=n=>n===0?'bez polévky':n===1?'1 polévka':n+' polévky';const what=x.ms.length?(x.ms.length>1?x.ms.length+' menu ':'menu ')+mTxt(x)+', '+sw(x.s):x.s?'jen polévka'+(x.s>1?' ×'+x.s:''):'nic';
+  $('#stat').innerHTML=`<span><b>${esc(c.n)}</b> · ${dLabel(S.sel.d)}${hol(S.sel.d)?' ('+esc(hol(S.sel.d))+')':''} → ${what}${x.m||x.s?' · '+costX(x,S.sel.d)+' Kč':''}${badX(x,S.sel.d)?' · <b style="color:var(--acc)">'+x.ms.filter(m=>!p[m-1]).map(m=>LET[m]).join(', ')+' se ten den nevaří</b>':''}${S.append?' · <b>přidáváte další menu – zmáčkněte 1, 2 nebo 3</b>':''}</span>
   <span>Trasa ${esc(rName(S.route))}: <b>A ${t.A} · B ${t.B} · C ${t.C} · polévky ${t.P}</b></span><span class="muted">Všechny trasy: A ${a.A} · B ${a.B} · C ${a.C} · P ${a.P}</span>`;
 }
 
@@ -345,13 +355,13 @@ function lDays(){const n=dim(),v=$('#lPer').value;if(v==='day')return[+$('#lDay'
 function lSel(){const v=$('#lRoute').value;return v==='*'?routes().map(r=>r.id):[v]}
 function lPages(){
   const days=lDays(),mode=$('#lMode').value,pages=[];
-  for(const rid of lSel())for(const c of custsOf(rid)){const o=od(c.id);const L=d=>{const x=cell(c,d,o);return{c,d,m:x.m,s:x.s,e:!x.m&&!x.s}};
+  for(const rid of lSel())for(const c of custsOf(rid)){const o=od(c.id);const L=d=>{const x=cell(c,d,o);return{c,d,x,m:x.m,s:x.s,e:!x.m&&!x.s}};
     if(mode==='cust'){const blocks=[];for(let i=0;i<days.length;i+=10)blocks.push(days.slice(i,i+10));
       for(const b of blocks){if(b.length===1&&blocks.length>1)continue;const ls=b.map(L);if(ls.some(l=>!l.e))pages.push(ls)}}
   }
   if(mode==='cust'){const lone=days.length>10&&days.length%10===1?days[days.length-1]:null;
-    if(lone){const ls=[];for(const rid of lSel())for(const c of custsOf(rid)){const x=cell(c,lone);if(x.m||x.s)ls.push({c,d:lone,m:x.m,s:x.s})}for(let i=0;i<ls.length;i+=10)pages.push(ls.slice(i,i+10))}}
-  else{const ls=[];for(const d of days)for(const rid of lSel())for(const c of custsOf(rid)){const x=cell(c,d);if(x.m||x.s)ls.push({c,d,m:x.m,s:x.s})}for(let i=0;i<ls.length;i+=10)pages.push(ls.slice(i,i+10))}
+    if(lone){const ls=[];for(const rid of lSel())for(const c of custsOf(rid)){const x=cell(c,lone);if(x.m||x.s)ls.push({c,d:lone,x,m:x.m,s:x.s})}for(let i=0;i<ls.length;i+=10)pages.push(ls.slice(i,i+10))}}
+  else{const ls=[];for(const d of days)for(const rid of lSel())for(const c of custsOf(rid)){const x=cell(c,d);if(x.m||x.s)ls.push({c,d,x,m:x.m,s:x.s})}for(let i=0;i<ls.length;i+=10)pages.push(ls.slice(i,i+10))}
   return pages}
 function drawLabels(){
   const rs=$('#lRoute'),v=rs.value;rs.innerHTML='<option value="*">Všechny trasy</option>'+routes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');if(v)rs.value=v;
@@ -359,7 +369,7 @@ function drawLabels(){
   $('#lDayL').classList.toggle('hide',$('#lPer').value!=='day');
   const pg=lPages(),cnt=pg.reduce((a,p)=>a+p.filter(l=>!l.e).length,0);
   $('#lInfo').textContent=pg.length?`${pg.length} stran, ${cnt} štítků s obědem`:'Pro zvolené dny nejsou žádné objednávky.';
-  const p=pg[0]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:var(--${LET[l.m]||'ink'})">${l.m?LET[l.m]:l.s?'P':'–'}</span><span>${l.s&&l.m?'+':''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div></div>`:'<div class="lab e"></div>'}
+  const p=pg[0]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:var(--${l.x.ms.length===1?LET[l.m]:'ink'})">${l.m?mTxt(l.x):l.s?cTxt(l.x):'–'}</span><span>${l.s&&l.m?'+'.repeat(l.s):''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div></div>`:'<div class="lab e"></div>'}
   $('#lPrev').innerHTML=h}
 const lib=(()=>{const c={};return u=>c[u]||(c[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete c[u];no(new Error('Knihovnu se nepodařilo načíst'))};document.head.appendChild(s)}))})();
 async function pdfLib(){await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js');await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js');return window.pdfMake}
@@ -371,14 +381,14 @@ function labelPdf(){
   const pg=lPages();if(!pg.length)return toast('Pro zvolené dny nejsou žádné objednávky.');
   const W=(841.89-22)/5,H=(595.28-22)/2;
   const lab=l=>!l||l.e?{text:'',border:[true,true,true,true]}:{stack:[
-    {columns:[{text:l.m?LET[l.m]:'P',fontSize:60,bold:true},{text:l.m&&l.s?'+':'',fontSize:46,bold:true,alignment:'right'}]},
+    {columns:[{text:l.m?mTxt(l.x):cTxt(l.x),fontSize:l.x.ms.length>1?44:60,bold:true},{text:l.m&&l.s?'+'.repeat(l.s):'',fontSize:40,bold:true,alignment:'right'}]},
     {text:l.c.n,fontSize:20,bold:true,margin:[0,48,0,4]},{text:l.c.a||' ',fontSize:12},{text:dLabel(l.d),fontSize:12,margin:[0,6,0,0]}],margin:[10,12,10,8]};
   const content=pg.map((p,i)=>{const b=[];for(let r=0;r<2;r++){const row=[];for(let k=0;k<5;k++)row.push(lab(p[r*5+k]));b.push(row)}
     return{table:{widths:[W-10.5,W-10.5,W-10.5,W-10.5,W-10.5],heights:[H-1,H-1],body:b},layout:{hLineWidth:()=>.5,vLineWidth:()=>.5,hLineColor:()=>'#999',vLineColor:()=>'#999',paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},pageBreak:i?'before':undefined}});
   const r=$('#lRoute').value,rn=r==='*'?'vse':r,per=$('#lPer').value==='day'?'den-'+$('#lDay').value:$('#lPer').value;
   makePdf({pageSize:'A4',pageOrientation:'landscape',pageMargins:[11,11,11,11],content},`stitky ${rn} ${S.month} ${per}.pdf`,$('#lGo'))}
 function driverPdf(){const d=S.kDay,content=[];
-  routes().forEach(r=>{const rows=[];let i=0;for(const c of custsOf(r.id)){const x=cell(c,d);if(!x.m&&!x.s)continue;rows.push([String(++i),{text:c.n,bold:true},c.a||'',{text:x.m?LET[x.m]:'–',bold:true,fontSize:14},x.s?'ano':'',{text:cost(x.m,x.s,d)+' Kč',alignment:'right'}])}
+  routes().forEach(r=>{const rows=[];let i=0;for(const c of custsOf(r.id)){const x=cell(c,d);if(!x.m&&!x.s)continue;rows.push([String(++i),{text:c.n,bold:true},c.a||'',{text:x.m?mTxt(x):'–',bold:true,fontSize:14},x.s?(x.s>1?x.s+'×':'ano'):'',{text:costX(x,d)+' Kč',alignment:'right'}])}
     if(!rows.length)return;const t=tot(d,r.id);
     content.push({text:'Rozvoz '+r.name+' – '+dLabel(d),fontSize:20,bold:true,pageBreak:content.length?'before':undefined},{text:`A ${t.A}   B ${t.B}   C ${t.C}   polévky ${t.P}   celkem ${t.A+t.B+t.C} obědů`,margin:[0,4,0,10]},
       {table:{headerRows:1,widths:[18,'*','*',38,48,62],body:[['#','Jméno','Adresa','Menu','Polévka','Cena'].map(x=>({text:x,bold:true})),...rows]},layout:'lightHorizontalLines'})});
@@ -406,16 +416,22 @@ async function exportX(){const b=$('#bX'),t=b.textContent;b.disabled=true;b.text
     for(const r of routes()){const cs=custsOf(r.id,true);
       for(const c of cs){const t=custSum(c);if(t.n||t.P||c.act!==false)v.push([r.name,c.n,c.a,t.A,t.B,t.C,t.P,t.n,t.K,od(c.id).paid?'ano':''])}
       const g=[['Den',...cs.map(c=>c.n)],['Adresa',...cs.map(c=>c.a)],['Polévka',...cs.map(c=>c.sp?'ano':'ne')]];
-      for(let d=1;d<=n;d++)g.push([dLabel(d),...cs.map(c=>{const x=cell(c,d);return x.m?LET[x.m]+(x.s?'+':''):x.s?'P':''})]);
+      for(let d=1;d<=n;d++)g.push([dLabel(d),...cs.map(c=>{const x=cell(c,d);return cTxt(x)})]);
       g.push(['Kč',...cs.map(c=>custSum(c).K)]);X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(g),r.name.slice(0,31))}
     X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(v),'Vyúčtování');
     await save(`obedy ${S.month}.xlsx`,new Uint8Array(X.write(wb,{type:'array',bookType:'xlsx'})))}
   catch(e){toast('Export se nepovedl: '+(e.message||e))}finally{b.disabled=false;b.textContent=t}}
 
 /* ---------- strávníci ---------- */
+const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function drawPeople(){
+  const q=norm($('#pQ').value.trim());
+  if(q){const ws=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
+    const sc=c=>{const n=norm(c.n);if(n.startsWith(q))return 0;if(ws(c.n).some(w=>w.startsWith(q)))return 1;if(q.length>1&&ws(c.a).some(w=>w.startsWith(q)))return 2;return 9};
+    const hits=S.custs.map(c=>[sc(c),c]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||norm(a[1].n).localeCompare(norm(b[1].n))).map(x=>x[1]);
+    $('#pBody').innerHTML=hits.length?'<p class="muted" style="margin:0 0 8px">Nalezeno '+hits.length+' na všech trasách</p><table class="t stack"><thead><tr><th>Jméno</th><th>Adresa</th><th>Trasa</th><th>Polévka</th><th>Stav</th><th></th></tr></thead><tbody>'+hits.map(c=>`<tr${c.act===false?' style="opacity:.55"':''}><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${esc(rName(c.r))}</td><td>${c.sp?'ano':'ručně'}</td><td>${c.act===false?'neodebírá':'aktivní'}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button> <button class="mini" data-goto="${esc(c.id)}">Zadávat</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Nikdo takový nenalezen.</div>';return}
   const cs=custsOf(S.route,true);if(!cs.length){$('#pBody').innerHTML='<div class="empty">Žádní strávníci na této trase.</div>';return}
-  $('#pBody').innerHTML='<table class="t stack"><thead><tr><th>Pořadí</th><th>Jméno</th><th>Adresa</th><th>Polévka</th><th>Stav</th><th></th></tr></thead><tbody>'+cs.map((c,i)=>`<tr${c.act===false?' style="opacity:.55"':''}><td><button class="mini" data-up="${esc(c.id)}"${i?'':' disabled'} aria-label="Posunout výš">↑</button> <button class="mini" data-dn="${esc(c.id)}"${i<cs.length-1?'':' disabled'} aria-label="Posunout níž">↓</button></td><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${c.sp?'ano':'ne'}</td><td>${c.act===false?'neodebírá':'aktivní'}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button></td></tr>`).join('')+'</tbody></table>'}
+  $('#pBody').innerHTML='<table class="t stack"><thead><tr><th>Pořadí</th><th>Jméno</th><th>Adresa</th><th>Polévka</th><th>Stav</th><th></th></tr></thead><tbody>'+cs.map((c,i)=>`<tr${c.act===false?' style="opacity:.55"':''}><td><button class="mini" data-up="${esc(c.id)}"${i?'':' disabled'} aria-label="Posunout výš">↑</button> <button class="mini" data-dn="${esc(c.id)}"${i<cs.length-1?'':' disabled'} aria-label="Posunout níž">↓</button></td><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${c.sp?'ano':'ručně'}</td><td>${c.act===false?'neodebírá':'aktivní'}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button></td></tr>`).join('')+'</tbody></table>'}
 function editCust(id){const c=S.custs.find(x=>x.id===id)||{id:null,r:S.route,n:'',a:'',sp:true,act:true};const m=$('#modal');
   m.innerHTML=`<div role="dialog" aria-modal="true"><h2 style="font-size:22px">${c.id?'Upravit strávníka':'Nový strávník'}</h2>
   <label>Jméno<input type="text" id="eN" value="${esc(c.n)}"></label><label>Adresa<input type="text" id="eA" value="${esc(c.a)}"></label>
@@ -462,10 +478,11 @@ function draw(){$('#mLab').textContent=mLabel();if(!$('#login').classList.contai
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;if(S.view==='prices')cDraft=null;try{localStorage.setItem('obedy-view',S.view)}catch(_){}render()};
 document.addEventListener('click',e=>{const t=e.target;
   const r=t.closest('[data-r]');if(r){S.route=r.dataset.r;try{localStorage.setItem('obedy-route',S.route)}catch(_){}S.scroll=true;render();return}
-  const k=t.closest('td.k');if(k){S.sel={c:k.dataset.c,d:+k.dataset.d};render();return}
+  const k=t.closest('td.k');if(k){S.sel={c:k.dataset.c,d:+k.dataset.d};S.append=false;S.last=null;render();return}
   const ed=t.closest('[data-edit]');if(ed){editCust(ed.dataset.edit);return}
   const sp=t.closest('[data-sp]');if(sp){const c=S.custs.find(x=>x.id===sp.dataset.sp);if(c)saveDoc('customers/'+c.id,{sp:!c.sp},true);return}
   const pk=t.closest('#pal [data-k]');if(pk){apply(pk.dataset.k);return}
+  const gt=t.closest('[data-goto]');if(gt){const c=S.custs.find(x=>x.id===gt.dataset.goto);if(c){S.route=c.r;S.view='entry';S.sel={c:c.id,d:S.sel.d};S.scroll=true;render()}return}
   const up=t.closest('[data-up]');if(up)return swap(up.dataset.up,-1);const dn=t.closest('[data-dn]');if(dn)return swap(dn.dataset.dn,1);
   const kd=t.closest('[data-kd]');if(kd){S.kDay=+kd.dataset.kd;render();window.scrollTo({top:0,behavior:'smooth'})}
   if(t.id==='modal')t.classList.add('hide')});
@@ -478,6 +495,7 @@ $('#dirB').onclick=()=>{S.dir=S.dir==='down'?'right':'down';render()};
 $('#skipB').onclick=()=>{S.skip=!S.skip;render()};
 $('#undoB').onclick=undo;
 $('#pAdd').onclick=()=>editCust(null);
+$('#pQ').addEventListener('input',()=>render());
 $('#lGo').onclick=labelPdf;$('#kDrv').onclick=driverPdf;$('#kPdf').onclick=kitchenPdf;$('#bX').onclick=exportX;
 $('#cFill').onclick=()=>{const df=[+$('#dA').value||0,+$('#dB').value||0,+$('#dC').value||0];cDraft={};for(let d=1;d<=dim();d++)cDraft[d]=df.slice();render()};
 $('#cCopy').onclick=async()=>{const[y,m]=ym(),p=m===1?(y-1)+'-12':y+'-'+pad(m-1);const s=await db.doc('months/'+p).get().catch(()=>null);const pp=s&&s.exists&&s.data().p;
@@ -493,11 +511,13 @@ document.addEventListener('keydown',e=>{
   const c=e.code;
   if((e.ctrlKey||e.metaKey)&&c==='KeyZ'){e.preventDefault();undo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  const map={Digit0:'0',Numpad0:'0',Space:'0',Digit1:'1',Numpad1:'1',KeyA:'1',Digit2:'2',Numpad2:'2',KeyB:'2',Digit3:'3',Numpad3:'3',KeyC:'3',KeyP:'p',NumpadAdd:'p'};
+  if(c==='NumpadSubtract'){e.preventDefault();undo();return}
+  if(c==='Escape'&&S.append){S.append=false;render();return}
+  const map={Digit0:'0',Numpad0:'0',Space:'0',Digit1:'1',Numpad1:'1',KeyA:'1',Digit2:'2',Numpad2:'2',KeyB:'2',Digit3:'3',Numpad3:'3',KeyC:'3',KeyP:'p',NumpadDecimal:'p',Comma:'p',Period:'p',NumpadAdd:'plus',Equal:'plus'};
   if(map[c]){e.preventDefault();apply(map[c]);return}
   if(c==='Delete'||c==='Backspace'){e.preventDefault();if(!S.ready)return;const cc=S.custs.find(x=>x.id===S.sel.c);if(cc){setCell(cc,S.sel.d,'0');render()}return}
   const mv={ArrowDown:[1,0],ArrowUp:[-1,0],ArrowRight:[0,1],ArrowLeft:[0,-1],Enter:e.shiftKey?[-1,0]:[1,0],Tab:e.shiftKey?[0,-1]:[0,1]}[e.key];
-  if(mv){e.preventDefault();const sk=S.skip;if(e.key.startsWith('Arrow'))S.skip=false;move(mv[0],mv[1]);S.skip=sk}});
+  if(mv){e.preventDefault();const sk=S.skip;if(e.key.startsWith('Arrow'))S.skip=false;S.append=false;S.last=null;move(mv[0],mv[1]);S.skip=sk}});
 
 /* ---------- cloud ---------- */
 function setMonth(m){
