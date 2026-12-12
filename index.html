@@ -118,6 +118,7 @@ table.g{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-n
 <main id="v-entry" class="band">
   <div class="tools">
     <div class="rt" id="rtE"></div>
+    <div class="savebar" id="saveBar"><span id="sbInfo" class="muted">Vše uloženo</span><button id="sbDrop" disabled>Zahodit</button><button class="pri" id="sbSave" disabled title="Ctrl+S">Uložit <kbd style="font:500 11px Inter;opacity:.8">Ctrl+S</kbd></button></div>
     <div class="legend"><span><b style="color:var(--A)">A</b> = 1</span><span><b style="color:var(--B)">B</b> = 2</span><span><b style="color:var(--C)">C</b> = 3</span><span><b>+</b> polévka (++ dvě, druhá k jednomu menu = navíc +25 Kč), <b>P</b> jen polévka</span><span>Numerická klávesnice: 1 2 3 menu · 0 nic · <b>,</b> polévka k právě zadanému · <b>+</b> další menu do stejného dne · <b>−</b> zpět</span></div>
   </div>
   <div class="gw" id="gw"><div class="empty">Načítám data…</div></div>
@@ -156,7 +157,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
   <div class="row"><h2 id="kTitle" style="font-size:30px"></h2><span class="sp" style="flex:1"></span>
     <label>Den <select id="kDay"></select></label>
     <button id="kDrv" class="pri">Rozvozové listy (PDF)</button>
-    <button id="kPdf">Přehled měsíce (PDF)</button></div>
+    <button id="kPdf">Počty obědů za měsíc (PDF)</button></div>
   <div class="cards" id="kCards"></div>
   <div class="scroll"><table class="t" id="kRoutes"></table></div>
   <div class="sec"><h2>Celý měsíc</h2><p class="muted" style="margin:0 0 8px">Kliknutím na řádek zobrazíte den nahoře.</p><div class="scroll"><table class="t" id="kMonth"></table></div></div>
@@ -166,7 +167,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:900px;margin:12px 0 18px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
 .form label>*{color:var(--ink)}
-.prev{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px dashed var(--mut);max-width:760px;aspect-ratio:297/210;padding:1.3%}
+.prev{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0;border:1px dashed var(--mut);max-width:760px;aspect-ratio:297/210;padding:1.3%}
 .lab{border:1px solid var(--line);padding:6% 7%;display:flex;flex-direction:column;overflow:hidden}
 .lab .lm{font:700 clamp(18px,4vw,36px)/1 "Inter Tight";display:flex;justify-content:space-between}
 .lab .ln{font-weight:700;font-size:clamp(9px,1.6vw,15px);margin-top:auto;line-height:1.15}
@@ -207,6 +208,8 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .plist .t td{vertical-align:middle}
 .plist input[type=text]{width:100%}
 .mini{min-height:32px;padding:3px 9px;font-size:13px}
+.savebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.savebar.dirty #sbInfo{color:light-dark(#9a5b00,#ffcf6b);font-weight:700}
+.g td.k.ns{background:light-dark(#fff4c2,#4a3d10)!important}.g td.k.ns::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#e0a100}
 .del{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
 .modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:50;padding:16px}
 .modal>div{background:var(--bg);border-radius:14px;padding:20px;width:min(480px,100%);display:grid;gap:12px}
@@ -272,7 +275,18 @@ const routes=()=>(S.cfg&&Array.isArray(S.cfg.routes)&&S.cfg.routes.length)?S.cfg
 const rName=id=>(routes().find(r=>r.id===id)||{name:id}).name;
 const custsOf=(rid,all)=>S.custs.filter(c=>c.r===rid&&(all||c.act!==false)).sort((a,b)=>(a.o||0)-(b.o||0));
 const oid=cid=>S.month+'_'+cid;
-function od(cid){const id=oid(cid);return Object.assign({},S.orders.get(cid)||{},S.infl.get(id)||{},S.pend.get(id)||{})}
+S.draft=new Map();S.dcells=new Set();
+function od(cid){const id=oid(cid),dr=S.draft.get(id);return Object.assign({},S.orders.get(cid)||{},S.infl.get(id)||{},S.pend.get(id)||{},dr?dr.f:{})}
+function keepDraft(){try{S.draft.size?localStorage.setItem('obedy-draft',JSON.stringify({m:S.month,items:[...S.draft.values()]})):localStorage.removeItem('obedy-draft')}catch(_){}}
+function draftPut(cid,f){const id=oid(cid),e=S.draft.get(id)||{cid,f:{}};Object.assign(e.f,f);S.draft.set(id,e);for(const k in f)if(/^[ds]\d+$/.test(k))S.dcells.add(cid+'|'+k.slice(1));keepDraft();status()}
+function dirtyN(){return S.dcells.size}
+function saveAll(){if(!S.draft.size)return;for(const e of S.draft.values())put(e.cid,e.f);const n=dirtyN();S.draft.clear();S.dcells.clear();keepDraft();toast('Uloženo – '+n+' '+(n===1?'změna':n<5?'změny':'změn')+'.');render()}
+function dropAll(){S.draft.clear();S.dcells.clear();S.undo=[];keepDraft();render()}
+function guard(go){if(!S.draft.size)return go();const n=dirtyN();
+  const list=[...S.dcells].slice(0,6).map(k=>{const[cid,d]=k.split('|');const c=S.custs.find(x=>x.id===cid);return esc(c?c.n:'?')+' '+d+'.'}).join(', ')+(n>6?' …':'');
+  const m=$('#modal');m.innerHTML=`<div role="dialog" aria-modal="true"><h2 style="font-size:22px">Máte neuložené změny</h2><p style="margin:0">Neuloženo: <b>${n} ${n===1?'změna':n<5?'změny':'změn'}</b> (${list}). Co s nimi?</p><div class="row"><button class="pri" id="gSave">Uložit a pokračovat</button><button id="gDrop" style="color:#c62828;border-color:#c62828">Zahodit změny</button><button id="gStay">Zůstat tady</button></div></div>`;
+  m.classList.remove('hide');$('#gSave').focus();
+  $('#gSave').onclick=()=>{m.classList.add('hide');saveAll();go()};$('#gDrop').onclick=()=>{m.classList.add('hide');dropAll();go()};$('#gStay').onclick=()=>m.classList.add('hide')}
 const msOf=v=>String(v??'').replace(/[^1-3]/g,'').split('').map(Number);
 const spDef=(c,n)=>!n?0:c.sp===2?n+1:c.sp?n:0;
 const spName=c=>c.sp===2?'2 polévky':c.sp?'s polévkou':'polévka ručně';
@@ -296,21 +310,22 @@ async function flush(id,cid){
   catch(e){S.infl.delete(id);S.pend.set(id,Object.assign({},f,S.pend.get(id)||{}));S.err=(e&&e.code)||'chyba';clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id,cid),3000)}
   status();if(S.pend.has(id)&&!S.infl.has(id)){clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id,cid),300)}
 }
-function status(){const el=$('#sync'),n=S.pend.size+S.infl.size;el.className='sync'+(S.err?' err':n?' busy':'');
-  el.lastChild.textContent=!db?(S.noDb?'Bez připojení k cloudu':'Připojuji…'):S.err?'Chyba ukládání – zkouším znovu':n?'Ukládám…':S.ready?(navigator.onLine===false?'Offline – uloží se po připojení':'Uloženo v cloudu'):'Načítám…'}
+function status(){const el=$('#sync'),n=S.pend.size+S.infl.size+(S.draft?S.draft.size:0);el.className='sync'+(S.err?' err':n?' busy':'');
+  if(S.dcells){const k=dirtyN(),sb=$('#saveBar');sb.classList.toggle('dirty',k>0);$('#sbInfo').textContent=k?'● '+k+' '+(k===1?'neuložená změna':k<5?'neuložené změny':'neuložených změn'):'Vše uloženo';$('#sbSave').disabled=!k;$('#sbDrop').disabled=!k}
+  el.lastChild.textContent=S.draft&&S.draft.size?'Neuloženo ('+dirtyN()+')':!db?(S.noDb?'Bez připojení k cloudu':'Připojuji…'):S.err?'Chyba ukládání – zkouším znovu':n?'Ukládám…':S.ready?(navigator.onLine===false?'Offline – uloží se po připojení':'Uloženo v cloudu'):'Načítám…'}
 async function saveDoc(path,data,merge){try{const r=db.doc(path);merge?await r.set(data,{merge:true}):await r.set(data);return true}catch(e){S.err=e&&e.code;status();toast('Uložení se nepovedlo ('+(e&&e.code||'chyba')+')');return false}}
 function toast(t){const m=$('#msg');m.textContent=t;m.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.add('hide'),5000)}
 
 /* ---------- zadávání ---------- */
 function store(c,d,ms,so){const o=od(c.id),dv=ms.length>1?ms.join(''):(ms[0]||0);const f={['d'+d]:dv,['s'+d]:so};
   if((o['d'+d]??0)==dv&&(o['s'+d]??null)===so)return;
-  S.undo.push({c:c.id,d,dv:o['d'+d]??0,sv:o['s'+d]??null});if(S.undo.length>300)S.undo.shift();put(c.id,f)}
+  S.undo.push({c:c.id,d,dv:o['d'+d]??0,sv:o['s'+d]??null});if(S.undo.length>300)S.undo.shift();draftPut(c.id,f)}
 function setCell(c,d,ch){const x=cell(c,d);
   if(ch==='p'){const n=Math.max(1,x.ms.length),mx=x.ms.length?n+1:n,def=spDef(c,x.ms.length);let ns;if(c.sp&&x.ms.length){ns=x.s===0?mx:x.s-1}else{ns=x.s>=mx?0:x.s+1}store(c,d,x.ms,ns===def?null:ns);return}
   if(ch==='0'){store(c,d,[],null);return}
   if(S.append&&x.ms.length<4){store(c,d,[...x.ms,+ch],x.ov?x.s:null);return}
   store(c,d,[+ch],null)}
-function undo(){const u=S.undo.pop();if(!u)return;const c=S.custs.find(x=>x.id===u.c);if(!c)return;put(u.c,{['d'+u.d]:u.dv,['s'+u.d]:u.sv});S.sel={c:u.c,d:u.d};S.scroll=true;render()}
+function undo(){const u=S.undo.pop();if(!u)return;const c=S.custs.find(x=>x.id===u.c);if(!c)return;draftPut(u.c,{['d'+u.d]:u.dv,['s'+u.d]:u.sv});S.sel={c:u.c,d:u.d};S.scroll=true;render()}
 function move(dr,dc){const cs=custsOf(S.route);if(!cs.length)return;let ci=Math.max(0,cs.findIndex(c=>c.id===S.sel.c)),d=S.sel.d;const n=dim();
   if(dr){let g=0;do{d+=dr;if(d>n){d=1;ci=(ci+1)%cs.length}if(d<1){d=n;ci=(ci-1+cs.length)%cs.length}}while(S.skip&&off(d)&&++g<40)}
   if(dc){ci+=dc;if(ci>=cs.length){ci=0;d=Math.min(n,d+1)}if(ci<0){ci=cs.length-1;d=Math.max(1,d-1)}}
@@ -334,7 +349,7 @@ function drawEntry(){
     h+=`<tr class="${off(d)?'we':''}${ho?' hol':''}${d===S.sel.d?' cur':''}"><th title="${esc(ho)}"><b>${d}</b><small>${WD[wd(d)]}${ho?' ✶':''}</small></th>`;
     for(const c of cs){const x=cell(c,d,ods.get(c.id)),sel=c.id===S.sel.c&&d===S.sel.d,bad=badX(x,d),lst=S.last&&S.last.c===c.id&&S.last.d===d;
       const t=x.ms.length?x.ms.map(m=>`<span class="l${m}">${LET[m]}</span>`).join('')+(x.s?'<i>'+'+'.repeat(x.s)+'</i>':''):(x.s?'<span class="po">'+(x.s>1?x.s:'')+'P</span>':'');
-      h+=`<td class="k m${x.ms.length>1?'x':x.m}${sel?' sel':''}${sel&&S.append?' app':''}${lst&&!sel?' lst':''}${bad?' bad':''}" data-c="${esc(c.id)}" data-d="${d}">${t}</td>`}
+      h+=`<td class="k m${x.ms.length>1?'x':x.m}${S.dcells.has(c.id+'|'+d)?' ns':''}${sel?' sel':''}${sel&&S.append?' app':''}${lst&&!sel?' lst':''}${bad?' bad':''}" data-c="${esc(c.id)}" data-d="${d}">${t}</td>`}
     h+='</tr>'}
   h+='</tbody><tfoot><tr><th>Celkem</th>';
   for(const c of cs){const t=custSum(c);h+=`<td><b>${t.n}</b>× · ${t.K.toLocaleString('cs')} Kč</td>`}
@@ -408,9 +423,23 @@ function driverPdf(){const d=S.kDay,content=[];
       {table:{headerRows:1,widths:[18,'*','*',38,48,62],body:[['#','Jméno','Adresa','Menu','Polévka','Cena'].map(x=>({text:x,bold:true})),...rows]},layout:'lightHorizontalLines'})});
   if(!content.length)return toast('Na tento den nejsou žádné objednávky.');
   makePdf({pageSize:'A4',pageMargins:[36,36,36,36],content},`rozvoz ${S.month}-${pad(d)}.pdf`,$('#kDrv'))}
-function kitchenPdf(){const body=[['Den','A','B','C','Polévky','Obědů'].map(x=>({text:x,bold:true}))];
-  for(let d=1;d<=dim();d++){const t=tot(d);body.push([dLabel(d),String(t.A),String(t.B),String(t.C),String(t.P),{text:String(t.A+t.B+t.C),bold:true}])}
-  makePdf({pageSize:'A4',pageMargins:[40,36,40,36],content:[{text:'Počty obědů – '+mLabel(),fontSize:20,bold:true,margin:[0,0,0,10]},{table:{headerRows:1,widths:['*',45,45,45,60,60],body},layout:'lightHorizontalLines',fontSize:11}]},`kuchyn ${S.month}.pdf`,$('#kPdf'))}
+function kitchenPdf(){const n=dim(),half=Math.ceil(n/2),SAT='#dfeefc',SUN='#fde2dc',CL='#eeeeee';
+  const closed=d=>pr(d).every(v=>!v),col=d=>closed(d)?CL:wd(d)===5?SAT:wd(d)===6?SUN:null,v=x=>x?String(x):'–',sum={A:0,B:0,C:0,P:0};
+  const table=(a,b)=>{const body=[['Den','A','B','C','Pol.','Celk.'].map((x,i)=>({text:x,bold:true,fontSize:9,color:'#333',alignment:i?'right':'left'}))],fills=[null];
+    for(let d=a;d<=b;d++){const t=tot(d),we=wd(d)>4;sum.A+=t.A;sum.B+=t.B;sum.C+=t.C;sum.P+=t.P;fills.push(col(d));
+      if(closed(d)&&!(t.A+t.B+t.C+t.P)){body.push([{text:WD[wd(d)]+' '+d+'.',bold:we},{text:'zavřeno',colSpan:5,color:'#777',italics:true},'','','',''])}
+      else body.push([{text:WD[wd(d)]+' '+d+'.',bold:we},...[t.A,t.B,t.C,t.P].map(x=>({text:v(x),alignment:'right'})),{text:String(t.A+t.B+t.C),bold:true,alignment:'right'}])}
+    return{table:{headerRows:1,widths:['*',30,30,26,32,36],body},fontSize:10.5,
+      layout:{fillColor:i=>fills[i]||null,hLineWidth:(i,nd)=>i===1?1:0,vLineWidth:()=>0,hLineColor:()=>'#333',paddingTop:()=>2,paddingBottom:()=>1.5,paddingLeft:()=>4,paddingRight:()=>4}}};
+  const left=table(1,half),right=table(half+1,n);
+  const leg=[[SAT,'sobota'],[SUN,'neděle'],[CL,'zavřeno']].map(([c,t])=>({columns:[{canvas:[{type:'rect',x:0,y:1,w:11,h:9,color:c,lineColor:'#999'}],width:15},{text:t,fontSize:9,color:'#333',width:'auto'}],width:'auto',columnGap:0}));
+  makePdf({pageSize:'A4',pageMargins:[34,28,34,28],content:[
+    {text:'Počty obědů – '+mLabel(),fontSize:19,bold:true,color:'#00463c'},
+    {columns:leg,columnGap:16,margin:[0,4,0,8]},
+    {columns:[left,right],columnGap:20},
+    {canvas:[{type:'line',x1:0,y1:4,x2:527,y2:4,lineWidth:1.2}]},
+    {text:`Celkem za měsíc:  A ${sum.A} · B ${sum.B} · C ${sum.C} · polévky ${sum.P} · obědů ${sum.A+sum.B+sum.C}`,bold:true,fontSize:10.5,margin:[0,5,0,0]}]},
+    `pocty obedu ${S.month}.pdf`,$('#kPdf'))}
 
 /* ---------- vyúčtování ---------- */
 function drawBill(){
@@ -553,12 +582,12 @@ function draw(){$('#mLab').textContent=mLabel();if(!$('#login').classList.contai
   status()}
 
 /* ---------- události ---------- */
-$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;if(S.view==='prices')cDraft=null;try{localStorage.setItem('obedy-view',S.view)}catch(_){}render()};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.view)return;guard(()=>{S.view=b.dataset.v;if(S.view==='prices')cDraft=null;try{localStorage.setItem('obedy-view',S.view)}catch(_){}render()})};
 document.addEventListener('click',e=>{const t=e.target;
   const fm=t.closest('[data-former]');if(fm){S.former=true;render();return}
   const rm=t.closest('[data-remove]');if(rm){removeCust(rm.dataset.remove);return}
   const rb2=t.closest('[data-back]');if(rb2){const c=S.custs.find(x=>x.id===rb2.dataset.back);if(c)saveDoc('customers/'+c.id,{act:true,end:null},true).then(ok=>ok&&toast(c.n+' je zpět na trase '+rName(c.r)+'.'));return}
-  const r=t.closest('[data-r]');if(r){S.former=false;S.route=r.dataset.r;try{localStorage.setItem('obedy-route',S.route)}catch(_){}S.scroll=true;render();return}
+  const r=t.closest('[data-r]');if(r){if(r.dataset.r===S.route&&!S.former)return;guard(()=>{S.former=false;S.route=r.dataset.r;try{localStorage.setItem('obedy-route',S.route)}catch(_){}S.scroll=true;render()});return}
   const k=t.closest('td.k');if(k){S.sel={c:k.dataset.c,d:+k.dataset.d};S.append=false;S.last=null;render();return}
   const ed=t.closest('[data-edit]');if(ed){editCust(ed.dataset.edit);return}
   const sp=t.closest('[data-sp]');if(sp){const c=S.custs.find(x=>x.id===sp.dataset.sp);if(c)saveDoc('customers/'+c.id,{sp:c.sp===2?false:c.sp?2:true},true);return}
@@ -586,8 +615,11 @@ $('#cCopy').onclick=async()=>{const[y,m]=ym(),p=m===1?(y-1)+'-12':y+'-'+pad(m-1)
 $('#cSave').onclick=async()=>{const p={};for(let d=1;d<=dim();d++)p[d]=cDraft[d].map(Number);if(await saveDoc('months/'+S.month,{p}))toast('Ceny měsíce uloženy.')};
 $('#cSaveD').onclick=async()=>{const d=Object.assign({},S.cfg||{},{def:[+$('#dA').value||0,+$('#dB').value||0,+$('#dC').value||0],soup:+$('#dP').value||0,extra:+$('#dE').value||0});if(await saveDoc('config/main',d))toast('Výchozí ceny uloženy.')};
 const step=k=>{const[y,m]=ym(),d=new Date(y,m-1+k,1);setMonth(d.getFullYear()+'-'+pad(d.getMonth()+1))};
-$('#mPrev').onclick=()=>step(-1);$('#mNext').onclick=()=>step(1);
+$('#mPrev').onclick=()=>guard(()=>step(-1));$('#mNext').onclick=()=>guard(()=>step(1));
+$('#sbSave').onclick=saveAll;$('#sbDrop').onclick=()=>guard(()=>{});
+window.addEventListener('beforeunload',e=>{if(S.draft.size){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();if($('#modal').classList.contains('hide'))saveAll();return}
   if(!$('#modal').classList.contains('hide')){if(e.key==='Escape')$('#modal').classList.add('hide');if(e.key==='Enter'&&e.target.tagName==='INPUT')$('#eOk').click();return}
   if(S.view!=='entry'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   const c=e.code;
@@ -609,7 +641,7 @@ function setMonth(m){
   uO&&uO();uM&&uM();
   const tm=setTimeout(()=>{if(!S.ready)toast('Data z cloudu zatím nedorazila – zkontrolujte připojení.')},10000);
   uO=db.collection('orders').where('m','==',m).onSnapshot(q=>{const mp=new Map(),kn=new Set();for(const d of q.docs){const x=d.data();if(x&&x.c){mp.set(x.c,x);kn.add(d.id)}}
-    S.orders=mp;S.known=kn;S.ready=true;if(!q.metadata.fromCache)clearTimeout(tm);render()},e=>{clearTimeout(tm);toast('Objednávky nelze načíst ('+e.code+')')});
+    S.orders=mp;S.known=kn;if(!S.ready){try{const j=JSON.parse(localStorage.getItem('obedy-draft')||'null');if(j&&j.m===m&&!S.draft.size&&Array.isArray(j.items)&&j.items.length){for(const e of j.items)draftPut(e.cid,e.f);toast('Obnoveny neuložené změny z minula – zkontrolujte je a uložte.')}}catch(_){}}S.ready=true;if(!q.metadata.fromCache)clearTimeout(tm);render()},e=>{clearTimeout(tm);toast('Objednávky nelze načíst ('+e.code+')')});
   uM=db.doc('months/'+m).onSnapshot(s=>{S.mdoc=s.exists?s.data():null;cDraft=null;render()},()=>{})}
 /* ---------- záloha / import ---------- */
 async function exportJson(){if(!db)return toast('Aplikace není připojená k databázi. Otevřete ji přes adresu vidlak3-coder.github.io/obedy a přihlaste se.');const b=$('#jExp');b.disabled=true;
@@ -686,7 +718,7 @@ function denied(e){if(e&&e.code==='permission-denied'){$('#login').classList.rem
   const go=async()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
     try{await auth.signInWithPopup(p)}catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')auth.signInWithRedirect(p);else if(e.code!=='auth/popup-closed-by-user')toast('Přihlášení se nepovedlo ('+e.code+')')}};
   $('#loginB').onclick=()=>{if(started){auth.signOut().then(()=>location.reload())}else go()};
-  $('#logout').onclick=()=>auth.signOut().then(()=>location.reload());
+  $('#logout').onclick=()=>guard(()=>auth.signOut().then(()=>location.reload()));
   auth.onAuthStateChanged(u=>{
     if(!u){$('#login').classList.remove('hide');$('#logout').classList.add('hide');for(const v of document.querySelectorAll('main,#pal'))v.classList.add('hide');$('#sync').lastChild.textContent='Nepřihlášen';return}
     $('#login').classList.add('hide');$('#logout').classList.remove('hide');$('#logout').title=u.email||'';render();start()});
