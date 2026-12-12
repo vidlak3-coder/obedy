@@ -52,7 +52,7 @@ input,select{border:1px solid var(--line);background:var(--bg);border-radius:8px
 .sync.busy i{background:#ffd35a}.sync.err i{background:var(--acc)}
 </style>
 <header class="top">
-  <h1 style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:8px">Obědy</h1>
+  <h1 style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:8px">Obědy <small style="font-size:11px;font-weight:400;opacity:.7">verze 12.12. večer</small></h1>
   <nav class="tabs" id="tabs">
     <button data-v="entry" aria-current="true">Zadávání</button>
     <button data-v="kitchen">Kuchyň</button>
@@ -229,6 +229,9 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .mini{min-height:32px;padding:3px 9px;font-size:13px}
 .savebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.savebar.dirty #sbInfo{color:light-dark(#9a5b00,#ffcf6b);font-weight:700}
 .g td.k.ns{background:light-dark(#fff4c2,#4a3d10)!important}.g td.k.ns::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#e0a100}
+.lnk{background:none;border:0;padding:0;min-height:0;font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:#9aa;text-underline-offset:3px;cursor:pointer;text-align:left}.lnk:hover{color:#00463c}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.cal div{border:1px solid var(--line);border-radius:6px;min-height:46px;padding:3px 5px;font-size:12px}.cal .hd{border:0;min-height:0;text-align:center;font-weight:600;color:var(--mut)}
+.cal .we{background:var(--we)}.cal .o b{display:block;font:700 17px/1.1 'Inter Tight',sans-serif;margin-top:2px}.cal .o{border-color:#00463c55}
 .del{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
 .modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:50;padding:16px}
 .modal>div{background:var(--bg);border-radius:14px;padding:20px;width:min(480px,100%);display:grid;gap:12px}
@@ -366,7 +369,7 @@ function drawEntry(){
   if(!cs.some(c=>c.id===S.sel.c))S.sel.c=cs[0].id;if(S.sel.d>n)S.sel.d=n;
   const ods=new Map(cs.map(c=>[c.id,od(c.id)]));
   let h='<table class="g"><thead><tr><th class="cor">Den</th>';
-  for(const c of cs)h+=`<th><div class="nm" data-edit="${esc(c.id)}">${esc(c.n)}</div><div class="ad">${esc(c.a)}</div><button class="spb${c.sp?' on':''}" data-sp="${esc(c.id)}" title="Kliknutím přepnete: s polévkou → 2 polévky → ručně">${spName(c)}</button></th>`;
+  for(const c of cs)h+=`<th><div class="nm" title="Zobrazit objednávky" style="cursor:pointer;text-decoration:underline;text-decoration-color:#9aa;text-underline-offset:3px" data-detail="${esc(c.id)}">${esc(c.n)}</div><div class="ad">${esc(c.a)}</div><button class="spb${c.sp?' on':''}" data-sp="${esc(c.id)}" title="Kliknutím přepnete: s polévkou → 2 polévky → ručně">${spName(c)}</button></th>`;
   h+='</tr></thead><tbody>';
   for(let d=1;d<=n;d++){const p=pr(d),ho=hol(d);
     h+=`<tr class="${off(d)?'we':''}${ho?' hol':''}${d===S.sel.d?' cur':''}"><th title="${esc(ho)}"><b>${d}</b><small>${WD[wd(d)]}${ho?' ✶':''}</small></th>`;
@@ -483,7 +486,7 @@ function drawBill(){
   $('#bTitle').textContent='Vyúčtování – '+mLabel();let all={n:0,K:0,paid:0,cnt:0},h='';
   for(const r of routes()){const cs=custsOf(r.id,true).filter(c=>c.act!==false||custSum(c).n);let rows='',s={A:0,B:0,C:0,P:0,n:0,K:0};
     for(const c of cs){const t=custSum(c);if(!t.n&&!t.P&&c.act===false)continue;for(const k in s)s[k]+=t[k];const paid=!!od(c.id).paid;all.cnt++;if(paid)all.paid++;
-      rows+=`<tr><td><b>${esc(c.n)}</b><br><span class="muted">${esc(c.a)}</span></td><td class="n">${t.A}</td><td class="n">${t.B}</td><td class="n">${t.C}</td><td class="n">${t.P}</td><td class="n">${t.n}</td><td class="n"><b>${t.K.toLocaleString('cs')} Kč</b></td><td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-paid="${esc(c.id)}"${paid?' checked':''} style="width:20px;height:20px;min-height:0">zaplaceno</label></td></tr>`}
+      rows+=`<tr><td><button class="lnk" data-detail="${esc(c.id)}" title="Zobrazit objednávky">${esc(c.n)}</button><br><span class="muted">${esc(c.a)}</span></td><td class="n">${t.A}</td><td class="n">${t.B}</td><td class="n">${t.C}</td><td class="n">${t.P}</td><td class="n">${t.n}</td><td class="n"><b>${t.K.toLocaleString('cs')} Kč</b></td><td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-paid="${esc(c.id)}"${paid?' checked':''} style="width:20px;height:20px;min-height:0">zaplaceno</label></td></tr>`}
     all.n+=s.n;all.K+=s.K;
     h+=`<div class="sec"><h2>${esc(r.name)}</h2><div class="scroll"><table class="t stack"><thead><tr><th>Strávník</th><th class="n">A</th><th class="n">B</th><th class="n">C</th><th class="n">Polévky</th><th class="n">Obědů</th><th class="n">Částka</th><th>Platba</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="muted">Bez objednávek</td></tr>'}</tbody><tfoot><tr><td>Celkem</td><td class="n">${s.A}</td><td class="n">${s.B}</td><td class="n">${s.C}</td><td class="n">${s.P}</td><td class="n">${s.n}</td><td class="n">${s.K.toLocaleString('cs')} Kč</td><td></td></tr></tfoot></table></div></div>`}
   $('#bCards').innerHTML=`<div class="card"><span>Obědů za měsíc</span><b>${all.n}</b></div><div class="card"><span>K vybrání</span><b>${all.K.toLocaleString('cs')} Kč</b></div><div class="card"><span>Zaplaceno</span><b>${all.paid} / ${all.cnt}</b></div>`;
@@ -583,11 +586,11 @@ function drawPeople(){
   if(q){const ws=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
     const sc=c=>{const n=norm(c.n);if(n.startsWith(q))return 0;if(ws(c.n).some(w=>w.startsWith(q)))return 1;if(q.length>1&&ws(c.a).some(w=>w.startsWith(q)))return 2;return 9};
     const hits=S.custs.map(c=>[sc(c),c]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||norm(a[1].n).localeCompare(norm(b[1].n))).map(x=>x[1]);
-    $('#pBody').innerHTML=hits.length?'<p class="muted" style="margin:0 0 8px">Nalezeno '+hits.length+' na všech trasách</p><table class="t stack"><thead><tr><th>Jméno</th><th>Adresa</th><th>Trasa</th><th>Polévka</th><th>Stav</th><th></th></tr></thead><tbody>'+hits.map(c=>`<tr${c.act===false?' style="opacity:.55"':''}><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${esc(rName(c.r))}</td><td>${spName(c)}</td><td>${c.act===false?'neodebírá':'aktivní'}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button> <button class="mini" data-goto="${esc(c.id)}">Zadávat</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Nikdo takový nenalezen.</div>';return}
+    $('#pBody').innerHTML=hits.length?'<p class="muted" style="margin:0 0 8px">Nalezeno '+hits.length+' na všech trasách</p><table class="t stack"><thead><tr><th>Jméno</th><th>Adresa</th><th>Trasa</th><th>Polévka</th><th>Stav</th><th></th></tr></thead><tbody>'+hits.map(c=>`<tr${c.act===false?' style="opacity:.55"':''}><td><button class="lnk" data-detail="${esc(c.id)}" title="Zobrazit objednávky">${esc(c.n)}</button></td><td>${esc(c.a)}</td><td>${esc(rName(c.r))}</td><td>${spName(c)}</td><td>${c.act===false?'neodebírá':'aktivní'}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button> <button class="mini" data-goto="${esc(c.id)}">Zadávat</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Nikdo takový nenalezen.</div>';return}
   if(S.former){const fs=S.custs.filter(c=>c.act===false).sort((a,b)=>norm(a.n).localeCompare(norm(b.n)));
-    $('#pBody').innerHTML=fs.length?'<p class="muted" style="margin:0 0 8px">Strávníci, kteří obědy už neodebírají. Jejich objednávky a vyúčtování z minulých měsíců zůstávají uložené.</p><table class="t stack"><thead><tr><th>Jméno</th><th>Adresa</th><th>Původní trasa</th><th>Ukončeno</th><th></th></tr></thead><tbody>'+fs.map(c=>`<tr><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${esc(rName(c.r))}</td><td>${esc(c.end?(()=>{const[y,m]=String(c.end).split('-');return MN[+m-1]+' '+y})():'')}</td><td><button class="mini" data-back="${esc(c.id)}">Vrátit na trasu</button> <button class="mini" data-edit="${esc(c.id)}">Upravit</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Zatím žádní bývalí strávníci.</div>';return}
+    $('#pBody').innerHTML=fs.length?'<p class="muted" style="margin:0 0 8px">Strávníci, kteří obědy už neodebírají. Jejich objednávky a vyúčtování z minulých měsíců zůstávají uložené.</p><table class="t stack"><thead><tr><th>Jméno</th><th>Adresa</th><th>Původní trasa</th><th>Ukončeno</th><th></th></tr></thead><tbody>'+fs.map(c=>`<tr><td><button class="lnk" data-detail="${esc(c.id)}" title="Zobrazit objednávky">${esc(c.n)}</button></td><td>${esc(c.a)}</td><td>${esc(rName(c.r))}</td><td>${esc(c.end?(()=>{const[y,m]=String(c.end).split('-');return MN[+m-1]+' '+y})():'')}</td><td><button class="mini" data-back="${esc(c.id)}">Vrátit na trasu</button> <button class="mini" data-edit="${esc(c.id)}">Upravit</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Zatím žádní bývalí strávníci.</div>';return}
   const cs=custsOf(S.route);if(!cs.length){$('#pBody').innerHTML='<div class="empty">Žádní strávníci na této trase.</div>';return}
-  $('#pBody').innerHTML='<table class="t stack"><thead><tr><th>Pořadí</th><th>Jméno</th><th>Adresa</th><th>Polévka</th><th></th></tr></thead><tbody>'+cs.map((c,i)=>`<tr${c.act===false?' style="opacity:.55"':''}><td><button class="mini" data-up="${esc(c.id)}"${i?'':' disabled'} aria-label="Posunout výš">↑</button> <button class="mini" data-dn="${esc(c.id)}"${i<cs.length-1?'':' disabled'} aria-label="Posunout níž">↓</button></td><td><b>${esc(c.n)}</b></td><td>${esc(c.a)}</td><td>${spName(c)}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button> <button class="mini del" data-remove="${esc(c.id)}">Odebrat</button></td></tr>`).join('')+'</tbody></table>'}
+  $('#pBody').innerHTML='<table class="t stack"><thead><tr><th>Pořadí</th><th>Jméno</th><th>Adresa</th><th>Polévka</th><th></th></tr></thead><tbody>'+cs.map((c,i)=>`<tr${c.act===false?' style="opacity:.55"':''}><td><button class="mini" data-up="${esc(c.id)}"${i?'':' disabled'} aria-label="Posunout výš">↑</button> <button class="mini" data-dn="${esc(c.id)}"${i<cs.length-1?'':' disabled'} aria-label="Posunout níž">↓</button></td><td><button class="lnk" data-detail="${esc(c.id)}" title="Zobrazit objednávky">${esc(c.n)}</button></td><td>${esc(c.a)}</td><td>${spName(c)}</td><td><button class="mini" data-edit="${esc(c.id)}">Upravit</button> <button class="mini del" data-remove="${esc(c.id)}">Odebrat</button></td></tr>`).join('')+'</tbody></table>'}
 function editCust(id){const c=S.custs.find(x=>x.id===id)||{id:null,r:S.route,n:'',a:'',sp:true,act:true};const m=$('#modal');
   m.innerHTML=`<div role="dialog" aria-modal="true"><h2 style="font-size:22px">${c.id?'Upravit strávníka':'Nový strávník'}</h2>
   <label>Jméno<input type="text" id="eN" value="${esc(c.n)}"></label><label>Adresa<input type="text" id="eA" value="${esc(c.a)}"></label>
@@ -601,6 +604,28 @@ function editCust(id){const c=S.custs.find(x=>x.id===id)||{id:null,r:S.route,n:'
     const mx=Math.max(0,...S.custs.filter(x=>x.r===r).map(x=>x.o||0));
     const d={r,n,a:$('#eA').value.trim(),sp:({'1':true,'2':2,'0':false})[$('#eS').value],act:$('#eX').checked,o:c.id&&c.r===r?c.o:mx+1};
     const nid=c.id||('c'+Date.now().toString(36));if(await saveDoc('customers/'+nid,d))m.classList.add('hide')}}
+async function custDetail(id,mm){const c=S.custs.find(x=>x.id===id);if(!c)return;mm=mm||S.month;const m=$('#modal');
+  let o,md=S.mdoc;if(mm===S.month)o=od(c.id);else{const sn=await db.doc('orders/'+mm+'_'+c.id).get().catch(()=>null);o=sn&&sn.exists?sn.data():{};const ms=await db.doc('months/'+mm).get().catch(()=>null);md=ms&&ms.exists?ms.data():null}
+  const[y,mo]=mm.split('-').map(Number),n=new Date(y,mo,0).getDate(),first=(new Date(y,mo-1,1).getDay()+6)%7;
+  const sm=S.month,smd=S.mdoc;S.month=mm;S.mdoc=md;let cells='',t={A:0,B:0,C:0,P:0,n:0,K:0};
+  for(const w of['po','út','st','čt','pá','so','ne'])cells+=`<div class="hd">${w}</div>`;
+  for(let i=0;i<first;i++)cells+='<div style="border:0"></div>';
+  for(let d=1;d<=n;d++){const x=cell(c,d,o),we=(first+d-1)%7>4,has=x.ms.length||x.s;for(const k of x.ms){t[LET[k]]++;t.n++}t.P+=x.s;t.K+=costX(x,d);
+    cells+=`<div class="${we?'we ':''}${has?'o':''}"><span class="muted">${d}</span>${has?`<b style="color:${x.ms.length===1?MCOL[x.m]:'inherit'}">${esc(x.ms.length?mTxt(x)+(x.s?'+'.repeat(x.s):'−'):(x.s>1?x.s:'')+'P')}</b>`:''}</div>`}
+  S.month=sm;S.mdoc=smd;
+  const prev=(()=>{const d=new Date(y,mo-2,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)})(),next=(()=>{const d=new Date(y,mo,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)})();
+  m.innerHTML=`<div role="dialog" aria-modal="true" style="width:min(620px,100%);max-height:92vh;overflow:auto">
+  <div class="row"><h2 style="font-size:22px;flex:1">${esc(c.n)}</h2><button class="mini" id="cdX" aria-label="Zavřít">✕</button></div>
+  <div class="muted" style="margin-top:-6px">${esc(c.a)} · trasa ${esc(rName(c.r))} · ${esc(spName(c))}${c.act===false?' · <b>bývalý strávník</b>':''}</div>
+  <div class="row" style="justify-content:center"><button class="mini" id="cdP">‹</button><b style="min-width:150px;text-align:center">${MN[mo-1]} ${y}</b><button class="mini" id="cdN">›</button></div>
+  <div class="cal">${cells}</div>
+  <div class="row" style="gap:14px;font-size:14px"><span>Obědů <b>${t.n}</b></span><span>A <b>${t.A}</b></span><span>B <b>${t.B}</b></span><span>C <b>${t.C}</b></span><span>Polévky <b>${t.P}</b></span><span style="margin-left:auto">Celkem <b style="font-size:18px">${t.K.toLocaleString('cs')} Kč</b></span></div>
+  <div class="muted" style="font-size:12px">${(mm===S.month?od(c.id):o).paid?'✔ zaplaceno':'nezaplaceno'} · + s polévkou, − bez polévky, P jen polévka</div>
+  <div class="row"><button class="pri" id="cdGo">Zadávat objednávky</button><button id="cdE">Upravit údaje</button></div></div>`;
+  m.classList.remove('hide');
+  $('#cdX').onclick=()=>m.classList.add('hide');$('#cdP').onclick=()=>custDetail(id,prev);$('#cdN').onclick=()=>custDetail(id,next);
+  $('#cdE').onclick=()=>editCust(id);
+  $('#cdGo').onclick=()=>{m.classList.add('hide');guard(()=>{const go=()=>{S.route=c.r;S.former=false;S.view='entry';S.sel={c:c.id,d:1};S.scroll=true;render()};if(mm!==S.month)setMonth(mm);go()})}}
 function removeCust(id){const c=S.custs.find(x=>x.id===id);if(!c)return;const m=$('#modal');
   m.innerHTML=`<div role="dialog" aria-modal="true"><h2 style="font-size:22px">Odebrat strávníka?</h2><p style="margin:0"><b>${esc(c.n)}</b>, ${esc(c.a)} se přesune mezi <b>bývalé strávníky</b> a zmizí ze zadávání a štítků. Objednávky a vyúčtování za minulé i tento měsíc zůstanou zachované a kdykoli ho můžete vrátit zpět.</p><div class="row"><button class="pri del" id="dOk">Odebrat</button><button id="dNo">Zrušit</button></div></div>`;
   m.classList.remove('hide');$('#dNo').onclick=()=>m.classList.add('hide');
@@ -637,6 +662,7 @@ function draw(){$('#mLab').textContent=mLabel();if(!$('#login').classList.contai
 /* ---------- události ---------- */
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.view)return;guard(()=>{S.view=b.dataset.v;if(S.view==='prices')cDraft=null;try{localStorage.setItem('obedy-view',S.view)}catch(_){}render()})};
 document.addEventListener('click',e=>{const t=e.target;
+  const dt=t.closest('[data-detail]');if(dt){custDetail(dt.dataset.detail);return}
   const fm=t.closest('[data-former]');if(fm){S.former=true;render();return}
   const rm=t.closest('[data-remove]');if(rm){removeCust(rm.dataset.remove);return}
   const rb2=t.closest('[data-back]');if(rb2){const c=S.custs.find(x=>x.id===rb2.dataset.back);if(c)saveDoc('customers/'+c.id,{act:true,end:null},true).then(ok=>ok&&toast(c.n+' je zpět na trase '+rName(c.r)+'.'));return}
