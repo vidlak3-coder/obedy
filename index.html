@@ -184,7 +184,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
     <label>Trasa<select id="lRoute"></select></label>
     <label>Dny<select id="lPer"><option value="1-10">1. – 10.</option><option value="11-20">11. – 20.</option><option value="21-31">21. – konec měsíce</option><option value="all">celý měsíc</option><option value="day">jeden den…</option></select></label>
     <label id="lDayL" class="hide">Den<select id="lDay"></select></label>
-    <label>Rozvržení<select id="lMode"><option value="cust">Arch na strávníka (jako dosud)</option><option value="pack">Jen objednané štítky, natěsno po dnech</option></select></label>
+    <label>Rozvržení<select id="lMode"><option value="pack" selected>Jen objednané štítky, natěsno po dnech</option><option value="cust">Arch na strávníka (jako dřív)</option></select></label>
   </div>
   <div class="row"><button class="pri" id="lGo">Vytvořit PDF se štítky</button><span id="lInfo" class="muted"></span></div>
   <h3 style="margin:22px 0 8px;font-size:16px">Náhled první stránky</h3>
@@ -194,7 +194,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 <main id="v-bill" class="band hide">
   <div class="row"><h2 id="bTitle" style="font-size:30px"></h2><span style="flex:1"></span><button class="pri" id="bX">Stáhnout Excel (záloha celého měsíce)</button></div>
   <div class="cards" id="bCards"></div>
-  <div class="card" style="margin:0 0 8px"><h3 style="font-size:18px;margin-bottom:8px">Paragony pro strávníky</h3>
+  <div class="card pcard" style="margin:0 0 8px"><div><h3 style="font-size:18px;margin-bottom:8px">Paragony pro strávníky</h3>
     <div class="form" style="margin:0 0 10px">
       <label>Trasa<select id="rRoute"></select></label>
       <label>Strávník<select id="rCust"></select></label>
@@ -203,7 +203,20 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
       <label style="grid-column:span 2">Hlavička paragonu<input type="text" id="rHead" placeholder="Název, adresa, telefon"></label>
     </div>
     <div class="row"><button class="pri" id="rGo">Tisk paragonů (PDF)</button><span class="muted" id="rInfo"></span></div>
-  </div>
+  </div><div><div class="muted" style="font-size:12px;margin-bottom:4px">Náhled</div><div class="pv" id="rPrev"></div></div></div>
+<style>
+.pcard{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:18px;align-items:start}
+@media(max-width:700px){.pcard{grid-template-columns:1fr}}
+.pv{background:#fff;color:#111;border:1px solid #bbb;box-shadow:0 2px 8px #0002;padding:8px 9px;font:9px/1.25 Roboto,Inter,Arial,sans-serif;aspect-ratio:105/148;display:flex;flex-direction:column}
+.pv .h{display:flex;gap:6px;align-items:baseline}.pv .h b{font-size:15px}.pv .h i{font-style:normal;font-weight:700;font-size:10px;flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pv small{font-size:6px;display:block;margin:1px 0 3px}
+.pv table{border-collapse:collapse;width:100%;border:1.2px solid #111}.pv td,.pv th{border-left:1px solid #111;border-top:.5px solid #999;padding:1px 2px;height:9px;font-size:7.5px;white-space:nowrap}
+.pv th{font-weight:400;font-size:6.5px;text-align:center}.pv td:last-child,.pv td:first-child{text-align:right}
+.pv .z{margin-left:auto;width:48%;margin-top:6px}.pv .z div{border:1.2px solid #111;padding:1px 3px}.pv .z .t{font-size:11px;text-align:right}
+.pv .f{margin-top:auto;font-size:5px;display:flex;justify-content:space-between}
+.pv.empty{display:grid;place-items:center;color:#999}
+.pv b,.pv span,.pv i{display:inline;font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;font-variant-numeric:tabular-nums}.pv b{font-weight:700}.pv .h b{font-size:15px}.pv .h i{font-size:10px}.pv .f span{font-size:5px;color:#111}.pv .z>b{display:block}
+</style>
   <div id="bBody"></div>
 </main>
 
@@ -476,7 +489,7 @@ function drawBill(){
   rc.innerHTML='<option value="">všichni s objednávkou</option>'+cand.sort((a,b)=>a.c.n.localeCompare(b.c.n,'cs')).map(({c,rt})=>`<option value="${esc(c.id)}">${esc(c.n)}${rr==='*'?' ('+esc(rt.name)+')':''}</option>`).join('');
   rc.value=cand.some(x=>x.c.id===cv)?cv:'';$('#rWho').disabled=!!rc.value;
   if(document.activeElement!==$('#rHead'))$('#rHead').value=(S.cfg&&S.cfg.head)||DEF_HEAD;
-  const L=rList(),st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length===1?'1 paragon, 1 strana A4':L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
+  const L=rList();rPrev(L[0]);const st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length===1?'1 paragon, 1 strana A4':L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
 /* ---------- paragony ---------- */
 const DEF_HEAD='Maestro · Nádražní 820, Štramberk · tel. 603 830 262';
 function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
@@ -489,6 +502,12 @@ function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
   for(const l of lines){const t=l.label.startsWith('Menu')?(l.label.includes('bez')?'Menu bez polévky':'Menu'):l.label,k=t+'|'+l.price;const v=pg.get(k)||{t,price:l.price,n:0};v.n+=l.n;pg.set(k,v)}
   const pl=[...pg.values()].sort((a,b)=>ord(a.t)-ord(b.t)||a.price-b.price).map(v=>({n:v.n,price:v.price,label:v.t+' à '+v.price+',-'}));
   return{lines,pl,days,total:lines.reduce((a,l)=>a+l.n*l.price,0)}}
+function rPrev(x){const el=$('#rPrev');if(!x){el.className='pv empty';el.textContent='Žádný paragon';return}el.className='pv';
+  if($('#rStyle').value==='det'){el.innerHTML=`<b style="font-size:11px">Vyúčtování obědů</b><small>${esc(mLabel())}</small><b>${esc(x.c.n)}</b><small>${esc(x.c.a)}</small>`+x.R.lines.map(l=>`<div style="display:flex;justify-content:space-between;font-size:7px"><span>${esc(l.label)} ${l.n}×</span><span>${l.n*l.price}</span></div>`).join('')+`<div style="margin-top:4px;font-weight:700;display:flex;justify-content:space-between"><span>K úhradě</span><span>${x.R.total} Kč</span></div>`;return}
+  const[y,mo]=ym(),last=new Date(y,mo,0).getDate()+'.'+mo+'.'+y,rows=x.R.pl.map(l=>`<tr><td>${l.n}</td><td style="text-align:left">${esc(l.label)}</td><td>${l.n*l.price}</td></tr>`).join('')+'<tr><td></td><td></td><td></td></tr>'.repeat(Math.max(0,11-x.R.pl.length));
+  el.innerHTML=`<div class="h"><b>PARAGON</b><i>${esc(x.c.n)}</i></div><small>zjednodušený daňový doklad č.</small><table><tr><th>Množ.</th><th>Druh zboží / % DPH</th><th>Kč</th></tr>${rows}</table>
+  <div class="z"><b style="font-size:6.5px">Zaplaceno</b><div><b style="font-size:5px">Celkem</b><div class="t">${x.R.total}</div></div><div style="border-top:0;font-size:5px">Datum uskut. zdan. plnění<div style="text-align:right;font-size:6px">${last}</div></div></div>
+  <div class="f"><span>Razítko a podpis</span><span>Při reklamaci předložte tento paragon</span></div>`}
 function rList(){const r=$('#rRoute').value,who=$('#rWho').value,one=$('#rCust').value;const out=[];
   if(one){const c=S.custs.find(x=>x.id===one);if(c){const R=receiptLines(c);if(R.lines.length)out.push({c,rt:routes().find(x=>x.id===c.r)||{id:c.r,name:c.r},R})}return out}
   for(const rt of routes()){if(r!=='*'&&rt.id!==r)continue;for(const c of custsOf(rt.id,true)){const R=receiptLines(c);if(!R.lines.length)continue;if(who==='unpaid'&&od(c.id).paid)continue;out.push({c,rt,R})}}return out}
