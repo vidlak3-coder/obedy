@@ -203,9 +203,12 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
       <label style="grid-column:span 2">Hlavička paragonu<input type="text" id="rHead" placeholder="Název, adresa, telefon"></label>
     </div>
     <div class="row"><button class="pri" id="rGo">Tisk paragonů (PDF)</button><span class="muted" id="rInfo"></span></div>
-  </div><div><div class="muted" style="font-size:12px;margin-bottom:4px">Náhled</div><div class="pv" id="rPrev"></div></div></div>
+  </div><div><div class="row" style="gap:6px;margin-bottom:4px;flex-wrap:nowrap"><button class="mini" id="rPgP" aria-label="Předchozí stránka">‹</button><span class="muted" style="font-size:12px;flex:1;text-align:center" id="rPgT">Náhled</span><button class="mini" id="rPgN" aria-label="Další stránka">›</button></div><div class="a4" id="rPrev"></div></div></div>
 <style>
-.pcard{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:18px;align-items:start}
+.a4{width:262px;aspect-ratio:210/297;background:#fff;border:1px solid #bbb;box-shadow:0 2px 8px #0002;display:grid;padding:5px;gap:0;position:relative;overflow:hidden}
+.a4>div{position:relative;overflow:hidden;border:1px dashed #ccc}.a4>div>.pv{position:absolute;left:0;top:0;width:200px;transform-origin:0 0;box-shadow:none;border:0}
+.a4.empty{display:grid;place-items:center;color:#999;font-size:12px}
+.pcard{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:18px;align-items:start}
 @media(max-width:700px){.pcard{grid-template-columns:1fr}}
 .pv{background:#fff;color:#111;border:1px solid #bbb;box-shadow:0 2px 8px #0002;padding:8px 9px;font:9px/1.25 Roboto,Inter,Arial,sans-serif;aspect-ratio:105/148;display:flex;flex-direction:column}
 .pv .h{display:flex;gap:6px;align-items:baseline}.pv .h b{font-size:15px}.pv .h i{font-style:normal;font-weight:700;font-size:10px;flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -490,7 +493,7 @@ function drawBill(){
   rc.innerHTML='<option value="">všichni s objednávkou</option>'+cand.sort((a,b)=>a.c.n.localeCompare(b.c.n,'cs')).map(({c,rt})=>`<option value="${esc(c.id)}">${esc(c.n)}${rr==='*'?' ('+esc(rt.name)+')':''}</option>`).join('');
   rc.value=cand.some(x=>x.c.id===cv)?cv:'';$('#rWho').disabled=!!rc.value;
   if(document.activeElement!==$('#rHead'))$('#rHead').value=(S.cfg&&S.cfg.head)||DEF_HEAD;
-  const L=rList();rPrev(L[0]);const st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length===1?'1 paragon, 1 strana A4':L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
+  const L=rList();rPrev(L);const st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length===1?'1 paragon, 1 strana A4':L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
 /* ---------- paragony ---------- */
 const DEF_HEAD='Maestro · Nádražní 820, Štramberk · tel. 603 830 262';
 function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
@@ -503,8 +506,14 @@ function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
   for(const l of lines){const t=l.label.startsWith('Menu')?(l.label.includes('bez')?'Menu bez polévky':'Menu'):l.label,k=t+'|'+l.price;const v=pg.get(k)||{t,price:l.price,n:0};v.n+=l.n;pg.set(k,v)}
   const pl=[...pg.values()].sort((a,b)=>ord(a.t)-ord(b.t)||a.price-b.price).map(v=>({n:v.n,price:v.price,label:v.t+' à '+v.price+',-'}));
   return{lines,pl,days,total:lines.reduce((a,l)=>a+l.n*l.price,0)}}
-function rPrev(x){const el=$('#rPrev');if(!x){el.className='pv empty';el.textContent='Žádný paragon';return}el.className='pv';
-  if($('#rStyle').value==='det'){el.innerHTML=`<b style="font-size:11px">Vyúčtování obědů</b><small>${esc(mLabel())}</small><b>${esc(x.c.n)}</b><small>${esc(x.c.a)}</small>`+x.R.lines.map(l=>`<div style="display:flex;justify-content:space-between;font-size:7px"><span>${esc(l.label)} ${l.n}×</span><span>${l.n*l.price}</span></div>`).join('')+`<div style="margin-top:4px;font-weight:700;display:flex;justify-content:space-between"><span>K úhradě</span><span>${x.R.total} Kč</span></div>`;return}
+function rPrev(L){const el=$('#rPrev'),st=$('#rStyle').value,n=st==='par'?3:2,per=n*n;
+  const pages=[];let cur=null,rid=null;for(const x of L){if(st==='det'){if(!cur||cur.length===per)pages.push(cur=[])}else if(x.rt.id!==rid||!cur||cur.length===per){pages.push(cur=[]);rid=x.rt.id}cur.push(x)}
+  S.rPage=Math.min(Math.max(0,S.rPage||0),Math.max(0,pages.length-1));$('#rPgT').textContent=pages.length?'Stránka '+(S.rPage+1)+' z '+pages.length:'Náhled';$('#rPgP').disabled=S.rPage<=0;$('#rPgN').disabled=S.rPage>=pages.length-1;
+  if(!pages.length){el.className='a4 empty';el.style.gridTemplate='';el.textContent='Žádný paragon';return}
+  el.className='a4';el.style.gridTemplate=`repeat(${n},minmax(0,1fr)) / repeat(${n},minmax(0,1fr))`;el.innerHTML='';const p=pages[S.rPage];
+  for(let i=0;i<per;i++){const c=document.createElement('div');el.appendChild(c);if(!p[i])continue;const v=document.createElement('div');v.className='pv';c.appendChild(v);parHTML(v,p[i],st);requestAnimationFrame(()=>{const k=c.clientWidth/200;v.style.transform=`scale(${k})`;v.style.height=(c.clientHeight/k)+'px'})}}
+function parHTML(el,x,st){
+  if(st==='det'){el.innerHTML=`<b style="font-size:11px">Vyúčtování obědů</b><small>${esc(mLabel())}</small><b>${esc(x.c.n)}</b><small>${esc(x.c.a)}</small>`+x.R.lines.map(l=>`<div style="display:flex;justify-content:space-between;font-size:7px"><span>${esc(l.label)} ${l.n}×</span><span>${l.n*l.price}</span></div>`).join('')+`<div style="margin-top:4px;font-weight:700;display:flex;justify-content:space-between"><span>K úhradě</span><span>${x.R.total} Kč</span></div>`;return}
   const[y,mo]=ym(),last=new Date(y,mo,0).getDate()+'.'+mo+'.'+y,rows=x.R.pl.map(l=>`<tr><td>${l.n}</td><td style="text-align:left">${esc(l.label)}</td><td>${l.n*l.price}</td></tr>`).join('')+'<tr><td></td><td></td><td></td></tr>'.repeat(Math.max(0,11-x.R.pl.length));
   el.innerHTML=`<div class="h"><b>PARAGON</b><i>${esc(x.c.n)}</i></div><small>zjednodušený daňový doklad č.</small><table><tr><th>Množ.</th><th>Druh zboží / % DPH</th><th>Kč</th></tr>${rows}</table>
   <div class="z"><b style="font-size:6.5px">Zaplaceno</b><div><b style="font-size:5px">Celkem</b><div class="t">${x.R.total}</div></div><div style="border-top:0;font-size:5px">Datum uskut. zdan. plnění<div style="text-align:right;font-size:6px">${last}</div></div></div>
@@ -644,6 +653,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.paid){if(!S.ready)return;put(t.dataset.paid,{paid:t.checked});render()}
   if(t.dataset.pd){cDraft[t.dataset.pd][+t.dataset.pi]=+t.value||0}
   if(['lRoute','lPer','lMode','lDay'].includes(t.id))S.lPage=0;
+  if(['rRoute','rWho','rStyle','rCust'].includes(t.id))S.rPage=0;
   if(['lRoute','lPer','lMode','lDay','rRoute','rWho','rStyle','rCust'].includes(t.id))render();
   if(t.id==='kDay'){S.kDay=+t.value;render()}});
 $('#dirB').onclick=()=>{S.dir=S.dir==='down'?'right':'down';render()};
@@ -651,7 +661,7 @@ $('#skipB').onclick=()=>{S.skip=!S.skip;render()};
 $('#undoB').onclick=undo;
 $('#pAdd').onclick=()=>editCust(null);
 $('#pQ').addEventListener('input',()=>render());
-$('#lGo').onclick=labelPdf;$('#lPrevB').onclick=()=>{S.lPage--;render()};$('#lNextB').onclick=()=>{S.lPage++;render()};
+$('#lGo').onclick=labelPdf;$('#rPgP').onclick=()=>{S.rPage--;render()};$('#rPgN').onclick=()=>{S.rPage++;render()};$('#lPrevB').onclick=()=>{S.lPage--;render()};$('#lNextB').onclick=()=>{S.lPage++;render()};
 document.addEventListener('keydown',e=>{if(S.view!=='labels'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!$('#modal').classList.contains('hide'))return;if(e.key==='ArrowRight'){S.lPage++;render()}if(e.key==='ArrowLeft'){S.lPage--;render()}});$('#rGo').onclick=receiptPdf;
 $('#rHead').addEventListener('change',e=>saveDoc('config/main',{head:e.target.value.trim()},true));$('#kDrv').onclick=driverPdf;$('#kPdf').onclick=kitchenPdf;$('#bX').onclick=exportX;
 $('#cFill').onclick=()=>{const df=[+$('#dA').value||0,+$('#dB').value||0,+$('#dC').value||0];cDraft={};for(let d=1;d<=dim();d++)cDraft[d]=df.slice();render()};
