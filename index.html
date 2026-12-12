@@ -187,7 +187,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
     <label>Rozvržení<select id="lMode"><option value="pack" selected>Jen objednané štítky, natěsno po dnech</option><option value="cust">Arch na strávníka (jako dřív)</option></select></label>
   </div>
   <div class="row"><button class="pri" id="lGo">Vytvořit PDF se štítky</button><span id="lInfo" class="muted"></span></div>
-  <h3 style="margin:22px 0 8px;font-size:16px">Náhled první stránky</h3>
+  <div class="row" style="margin:22px 0 8px"><button id="lPrevB" aria-label="Předchozí stránka">‹</button><h3 style="font-size:16px;min-width:150px;text-align:center" id="lPgT">Náhled</h3><button id="lNextB" aria-label="Další stránka">›</button></div>
   <div class="prev" id="lPrev"></div>
 </main>
 
@@ -418,7 +418,8 @@ function drawLabels(){
   $('#lDayL').classList.toggle('hide',$('#lPer').value!=='day');
   const pg=lPages(),cnt=pg.reduce((a,p)=>a+p.filter(l=>!l.e).length,0);
   $('#lInfo').textContent=pg.length?`${pg.length} stran, ${cnt} štítků s obědem`:'Pro zvolené dny nejsou žádné objednávky.';
-  const p=pg[0]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:${l.x.ms.length===1?MCOL[l.m]:'var(--ink)'}">${l.m?mTxt(l.x):l.s?cTxt(l.x):'–'}</span><span>${l.s&&l.m?'+'.repeat(l.s):''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div><b class="rb" style="background:${rCol(l.c.r)}">${esc(rIni(l.c.r))}</b></div>`:'<div class="lab e"></div>'}
+  S.lPage=Math.min(Math.max(0,S.lPage||0),Math.max(0,pg.length-1));$('#lPgT').textContent=pg.length?'Stránka '+(S.lPage+1)+' z '+pg.length:'Náhled';$('#lPrevB').disabled=S.lPage<=0;$('#lNextB').disabled=S.lPage>=pg.length-1;
+  const p=pg[S.lPage]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:${l.x.ms.length===1?MCOL[l.m]:'var(--ink)'}">${l.m?mTxt(l.x):l.s?cTxt(l.x):'–'}</span><span>${l.s&&l.m?'+'.repeat(l.s):''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div><b class="rb" style="background:${rCol(l.c.r)}">${esc(rIni(l.c.r))}</b></div>`:'<div class="lab e"></div>'}
   $('#lPrev').innerHTML=h}
 const lib=(()=>{const c={};return u=>c[u]||(c[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete c[u];no(new Error('Knihovnu se nepodařilo načíst'))};document.head.appendChild(s)}))})();
 async function pdfLib(){await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js');await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js');return window.pdfMake}
@@ -642,6 +643,7 @@ document.addEventListener('click',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.paid){if(!S.ready)return;put(t.dataset.paid,{paid:t.checked});render()}
   if(t.dataset.pd){cDraft[t.dataset.pd][+t.dataset.pi]=+t.value||0}
+  if(['lRoute','lPer','lMode','lDay'].includes(t.id))S.lPage=0;
   if(['lRoute','lPer','lMode','lDay','rRoute','rWho','rStyle','rCust'].includes(t.id))render();
   if(t.id==='kDay'){S.kDay=+t.value;render()}});
 $('#dirB').onclick=()=>{S.dir=S.dir==='down'?'right':'down';render()};
@@ -649,7 +651,8 @@ $('#skipB').onclick=()=>{S.skip=!S.skip;render()};
 $('#undoB').onclick=undo;
 $('#pAdd').onclick=()=>editCust(null);
 $('#pQ').addEventListener('input',()=>render());
-$('#lGo').onclick=labelPdf;$('#rGo').onclick=receiptPdf;
+$('#lGo').onclick=labelPdf;$('#lPrevB').onclick=()=>{S.lPage--;render()};$('#lNextB').onclick=()=>{S.lPage++;render()};
+document.addEventListener('keydown',e=>{if(S.view!=='labels'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!$('#modal').classList.contains('hide'))return;if(e.key==='ArrowRight'){S.lPage++;render()}if(e.key==='ArrowLeft'){S.lPage--;render()}});$('#rGo').onclick=receiptPdf;
 $('#rHead').addEventListener('change',e=>saveDoc('config/main',{head:e.target.value.trim()},true));$('#kDrv').onclick=driverPdf;$('#kPdf').onclick=kitchenPdf;$('#bX').onclick=exportX;
 $('#cFill').onclick=()=>{const df=[+$('#dA').value||0,+$('#dB').value||0,+$('#dC').value||0];cDraft={};for(let d=1;d<=dim();d++)cDraft[d]=df.slice();render()};
 $('#cCopy').onclick=async()=>{const[y,m]=ym(),p=m===1?(y-1)+'-12':y+'-'+pad(m-1);const s=await db.doc('months/'+p).get().catch(()=>null);const pp=s&&s.exists&&s.data().p;
