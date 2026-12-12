@@ -168,7 +168,9 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
 .form label>*{color:var(--ink)}
 .prev{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0;border:1px dashed var(--mut);max-width:760px;aspect-ratio:297/210;padding:1.3%}
-.lab{border:1px solid var(--line);padding:6% 7%;display:flex;flex-direction:column;overflow:hidden}
+.lab{border:1px solid var(--line);padding:6% 7%;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#fff;color:#111}
+.lab .rb{position:absolute;right:7%;bottom:4%;width:clamp(16px,3.4vw,30px);aspect-ratio:1;border-radius:50%;color:#fff;display:grid;place-items:center;font:700 clamp(9px,1.8vw,17px)/1 Inter,sans-serif}
+.lab .la{color:#555}
 .lab .lm{font:700 clamp(18px,4vw,36px)/1 "Inter Tight";display:flex;justify-content:space-between}
 .lab .ln{font-weight:700;font-size:clamp(9px,1.6vw,15px);margin-top:auto;line-height:1.15}
 .lab .la{font-size:clamp(7px,1.1vw,11px);color:var(--mut)}
@@ -195,6 +197,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
   <div class="card" style="margin:0 0 8px"><h3 style="font-size:18px;margin-bottom:8px">Paragony pro strávníky</h3>
     <div class="form" style="margin:0 0 10px">
       <label>Trasa<select id="rRoute"></select></label>
+      <label>Strávník<select id="rCust"></select></label>
       <label>Vzhled<select id="rStyle"><option value="a6">Paragon velký A6 (4 na A4)</option><option value="par">Paragon malý (9 na A4)</option><option value="det">Podrobné vyúčtování (4 na A4)</option></select></label>
       <label>Komu<select id="rWho"><option value="all">všem s objednávkou</option><option value="unpaid">jen nezaplaceným</option></select></label>
       <label style="grid-column:span 2">Hlavička paragonu<input type="text" id="rHead" placeholder="Název, adresa, telefon"></label>
@@ -272,6 +275,10 @@ const SP=()=>(S.cfg&&Number.isFinite(+S.cfg.soup))?+S.cfg.soup:10;
 const DEF=()=>(S.cfg&&Array.isArray(S.cfg.def))?S.cfg.def.map(Number):[140,140,140];
 const pr=d=>{const p=S.mdoc&&S.mdoc.p&&S.mdoc.p[d];return Array.isArray(p)?p.map(Number):DEF()};
 const routes=()=>(S.cfg&&Array.isArray(S.cfg.routes)&&S.cfg.routes.length)?S.cfg.routes:[];
+const RCOL=['#1f6fd1','#2e9e4f','#e8801a','#8e44ad','#d63031','#00838f','#6d4c41','#c2185b'];
+const rCol=id=>{const i=routes().findIndex(r=>r.id===id);return RCOL[(i<0?0:i)%RCOL.length]};
+const rIni=id=>(rName(id)||'?').trim().charAt(0).toUpperCase();
+const MCOL=['#111','#111','#c25d0c','#a82a72'];
 const rName=id=>(routes().find(r=>r.id===id)||{name:id}).name;
 const custsOf=(rid,all)=>S.custs.filter(c=>c.r===rid&&(all||c.act!==false)).sort((a,b)=>(a.o||0)-(b.o||0));
 const oid=cid=>S.month+'_'+cid;
@@ -398,7 +405,7 @@ function drawLabels(){
   $('#lDayL').classList.toggle('hide',$('#lPer').value!=='day');
   const pg=lPages(),cnt=pg.reduce((a,p)=>a+p.filter(l=>!l.e).length,0);
   $('#lInfo').textContent=pg.length?`${pg.length} stran, ${cnt} štítků s obědem`:'Pro zvolené dny nejsou žádné objednávky.';
-  const p=pg[0]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:var(--${l.x.ms.length===1?LET[l.m]:'ink'})">${l.m?mTxt(l.x):l.s?cTxt(l.x):'–'}</span><span>${l.s&&l.m?'+'.repeat(l.s):''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div></div>`:'<div class="lab e"></div>'}
+  const p=pg[0]||[];let h='';for(let i=0;i<10;i++){const l=p[i];h+=l?`<div class="lab${l.e?' e':''}"><div class="lm"><span style="color:${l.x.ms.length===1?MCOL[l.m]:'var(--ink)'}">${l.m?mTxt(l.x):l.s?cTxt(l.x):'–'}</span><span>${l.s&&l.m?'+'.repeat(l.s):''}</span></div><div class="ln">${esc(l.c.n)}</div><div class="la">${esc(l.c.a)}</div><div class="ld">${dLabel(l.d)}</div><b class="rb" style="background:${rCol(l.c.r)}">${esc(rIni(l.c.r))}</b></div>`:'<div class="lab e"></div>'}
   $('#lPrev').innerHTML=h}
 const lib=(()=>{const c={};return u=>c[u]||(c[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete c[u];no(new Error('Knihovnu se nepodařilo načíst'))};document.head.appendChild(s)}))})();
 async function pdfLib(){await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js');await lib('https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js');return window.pdfMake}
@@ -410,19 +417,32 @@ function labelPdf(){
   const pg=lPages();if(!pg.length)return toast('Pro zvolené dny nejsou žádné objednávky.');
   const W=(841.89-22)/5,H=(595.28-22)/2;
   const lab=l=>!l||l.e?{text:'',border:[true,true,true,true]}:{stack:[
-    {columns:[{text:l.m?mTxt(l.x):cTxt(l.x),fontSize:l.x.ms.length>1?44:60,bold:true},{text:l.m&&l.s?'+'.repeat(l.s):'',fontSize:40,bold:true,alignment:'right'}]},
+    {columns:[{text:l.m?mTxt(l.x):cTxt(l.x),fontSize:l.x.ms.length>1?44:60,bold:true,color:l.x.ms.length===1?MCOL[l.m]:'#111'},{text:l.m&&l.s?'+'.repeat(l.s):'',fontSize:40,bold:true,alignment:'right'}]},
     {text:l.c.n,fontSize:20,bold:true,margin:[0,48,0,4]},{text:l.c.a||' ',fontSize:12},{text:dLabel(l.d),fontSize:12,margin:[0,6,0,0]}],margin:[10,12,10,8]};
-  const content=pg.map((p,i)=>{const b=[];for(let r=0;r<2;r++){const row=[];for(let k=0;k<5;k++)row.push(lab(p[r*5+k]));b.push(row)}
-    return{table:{widths:[W-10.5,W-10.5,W-10.5,W-10.5,W-10.5],heights:[H-1,H-1],body:b},layout:{hLineWidth:()=>.5,vLineWidth:()=>.5,hLineColor:()=>'#999',vLineColor:()=>'#999',paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},pageBreak:i?'before':undefined}});
+  const badges=p=>{const out=[];for(let r=0;r<2;r++)for(let k=0;k<5;k++){const l=p[r*5+k];if(!l||l.e)continue;const cx=11+k*(W-10.5+1)+(W-10.5)-26,cy=11+r*H+H-28,ini=rIni(l.c.r),fs=19;
+      out.push({canvas:[{type:'ellipse',x:cx,y:cy,r1:17,r2:17,color:rCol(l.c.r)}],absolutePosition:{x:0,y:0}},{text:ini,fontSize:fs,bold:true,color:'#fff',absolutePosition:{x:cx-fs*0.33,y:cy-fs*0.62}})}return out};
+  const content=pg.flatMap((p,i)=>{const b=[];for(let r=0;r<2;r++){const row=[];for(let k=0;k<5;k++)row.push(lab(p[r*5+k]));b.push(row)}
+    return[{table:{widths:[W-10.5,W-10.5,W-10.5,W-10.5,W-10.5],heights:[H-1,H-1],body:b},layout:{hLineWidth:()=>.5,vLineWidth:()=>.5,hLineColor:()=>'#999',vLineColor:()=>'#999',paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},pageBreak:i?'before':undefined},...badges(p)]});
   const r=$('#lRoute').value,rn=r==='*'?'vse':r,per=$('#lPer').value==='day'?'den-'+$('#lDay').value:$('#lPer').value;
   makePdf({pageSize:'A4',pageOrientation:'landscape',pageMargins:[11,11,11,11],content},`stitky ${rn} ${S.month} ${per}.pdf`,$('#lGo'))}
-function driverPdf(){const d=S.kDay,content=[];
-  routes().forEach(r=>{const rows=[];let i=0;for(const c of custsOf(r.id)){const x=cell(c,d);if(!x.m&&!x.s)continue;rows.push([String(++i),{text:c.n,bold:true},c.a||'',{text:x.m?mTxt(x):'–',bold:true,fontSize:14},x.s?(x.s>1?x.s+'×':'ano'):'',{text:costX(x,d)+' Kč',alignment:'right'}])}
-    if(!rows.length)return;const t=tot(d,r.id);
-    content.push({text:'Rozvoz '+r.name+' – '+dLabel(d),fontSize:20,bold:true,pageBreak:content.length?'before':undefined},{text:`A ${t.A}   B ${t.B}   C ${t.C}   polévky ${t.P}   celkem ${t.A+t.B+t.C} obědů`,margin:[0,4,0,10]},
-      {table:{headerRows:1,widths:[18,'*','*',38,48,62],body:[['#','Jméno','Adresa','Menu','Polévka','Cena'].map(x=>({text:x,bold:true})),...rows]},layout:'lightHorizontalLines'})});
-  if(!content.length)return toast('Na tento den nejsou žádné objednávky.');
-  makePdf({pageSize:'A4',pageMargins:[36,36,36,36],content},`rozvoz ${S.month}-${pad(d)}.pdf`,$('#kDrv'))}
+async function driverPdf(){const d=S.kDay,data=[];
+  routes().forEach(r=>{const rows=[];for(const c of custsOf(r.id)){const x=cell(c,d);if(!x.m&&!x.s)continue;rows.push({n:c.n,a:c.a||'',m:x.ms.length?mTxt(x)+(x.s?'+'.repeat(x.s):'−'):(x.s>1?x.s+'P':'P')})}
+    if(rows.length)data.push({r,rows,t:tot(d,r.id)})});
+  if(!data.length)return toast('Na tento den nejsou žádné objednávky.');
+  const total=data.reduce((a,b)=>a+b.rows.length+3,0);let acc=0,cut=data.length;
+  for(let k=0;k<data.length;k++){if(acc+(data[k].rows.length+3)/2>=total/2){cut=k;break}acc+=data[k].rows.length+3}if(cut===0)cut=1;
+  const dd=k=>{const f=v=>+(v*k).toFixed(2);
+    const node=({r,rows,t})=>({stack:[{text:'Rozvoz '+r.name,fontSize:f(13),bold:true},{text:`A ${t.A} · B ${t.B} · C ${t.C} · polévky ${t.P} · celkem ${t.A+t.B+t.C}`,fontSize:f(8.5),color:'#444',margin:[0,1,0,f(3)]},
+      {table:{headerRows:1,dontBreakRows:true,widths:[f(12),'auto',f(30),'*'],body:[['#','Jméno','Menu','Adresa'].map(x=>({text:x,bold:true,fontSize:f(8),color:'#555'})),
+        ...rows.map((x,i)=>[{text:String(i+1),color:'#666'},{text:x.n,bold:true},{text:x.m,bold:true,fontSize:f(11.5)},{text:x.a,fontSize:f(8.5),color:'#333'}])]},
+       layout:{hLineWidth:(q)=>q===1?.8:.3,vLineWidth:()=>0,hLineColor:q=>q===1?'#333':'#ccc',paddingTop:()=>f(1.6),paddingBottom:()=>f(1.2),paddingLeft:()=>2,paddingRight:()=>3},fontSize:f(9.5)}],margin:[0,0,0,f(12)],unbreakable:true});
+    return{pageSize:'A4',pageMargins:[26,24,26,24],defaultStyle:{font:'Roboto'},content:[{text:'Rozvoz obědů – '+dLabel(d),fontSize:16,bold:true,color:'#00463c',margin:[0,0,0,8]},
+      {columns:[{stack:data.slice(0,cut).map(node)},{stack:data.slice(cut).map(node)}],columnGap:18}],footer:(cur,cnt)=>{dd.pages=cnt;return null}}};
+  const btn=$('#kDrv'),t0=btn.textContent;btn.disabled=true;btn.textContent='Připravuji PDF…';
+  try{const pm=await pdfLib();let best=null;
+    for(const k of [1.5,1.4,1.3,1.2,1.1,1,0.92,0.85,0.78,0.72,0.66,0.6]){const doc=dd(k);const blob=await new Promise(ok=>pm.createPdf(doc).getBlob(ok));best=blob;if((dd.pages||1)<=1)break}
+    await save(`rozvoz ${S.month}-${pad(d)}.pdf`,best)}
+  catch(e){toast('PDF se nepodařilo vytvořit: '+(e.message||e))}finally{btn.disabled=false;btn.textContent=t0}}
 function kitchenPdf(){const n=dim(),half=Math.ceil(n/2),SAT='#dfeefc',SUN='#fde2dc',CL='#eeeeee';
   const closed=d=>pr(d).every(v=>!v),col=d=>closed(d)?CL:wd(d)===5?SAT:wd(d)===6?SUN:null,v=x=>x?String(x):'–',sum={A:0,B:0,C:0,P:0};
   const table=(a,b)=>{const body=[['Den','A','B','C','Pol.','Celk.'].map((x,i)=>({text:x,bold:true,fontSize:9,color:'#333',alignment:i?'right':'left'}))],fills=[null];
@@ -452,8 +472,11 @@ function drawBill(){
   $('#bCards').innerHTML=`<div class="card"><span>Obědů za měsíc</span><b>${all.n}</b></div><div class="card"><span>K vybrání</span><b>${all.K.toLocaleString('cs')} Kč</b></div><div class="card"><span>Zaplaceno</span><b>${all.paid} / ${all.cnt}</b></div>`;
   $('#bBody').innerHTML=h;
   const rs=$('#rRoute'),rv=rs.value;rs.innerHTML='<option value="*">Všechny trasy</option>'+routes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');if(rv)rs.value=rv;
+  const rc=$('#rCust'),cv=rc.value,rr=rs.value;const cand=[];for(const rt of routes()){if(rr!=='*'&&rt.id!==rr)continue;for(const c of custsOf(rt.id,true)){const t=custSum(c);if(t.n||t.P)cand.push({c,rt})}}
+  rc.innerHTML='<option value="">všichni s objednávkou</option>'+cand.sort((a,b)=>a.c.n.localeCompare(b.c.n,'cs')).map(({c,rt})=>`<option value="${esc(c.id)}">${esc(c.n)}${rr==='*'?' ('+esc(rt.name)+')':''}</option>`).join('');
+  rc.value=cand.some(x=>x.c.id===cv)?cv:'';$('#rWho').disabled=!!rc.value;
   if(document.activeElement!==$('#rHead'))$('#rHead').value=(S.cfg&&S.cfg.head)||DEF_HEAD;
-  const L=rList(),st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
+  const L=rList(),st=$('#rStyle').value,per=st==='par'?9:4;$('#rInfo').textContent=L.length===1?'1 paragon, 1 strana A4':L.length?`${L.length} paragonů, ${st!=='det'?routes().reduce((a,r)=>a+Math.ceil(L.filter(x=>x.rt.id===r.id).length/per),0):Math.ceil(L.length/4)} stran A4`:'Žádné paragony pro tento výběr.'}
 /* ---------- paragony ---------- */
 const DEF_HEAD='Maestro · Nádražní 820, Štramberk · tel. 603 830 262';
 function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
@@ -466,7 +489,8 @@ function receiptLines(c){const o=od(c.id),g=new Map(),days=[];
   for(const l of lines){const t=l.label.startsWith('Menu')?(l.label.includes('bez')?'Menu bez polévky':'Menu'):l.label,k=t+'|'+l.price;const v=pg.get(k)||{t,price:l.price,n:0};v.n+=l.n;pg.set(k,v)}
   const pl=[...pg.values()].sort((a,b)=>ord(a.t)-ord(b.t)||a.price-b.price).map(v=>({n:v.n,price:v.price,label:v.t+' à '+v.price+',-'}));
   return{lines,pl,days,total:lines.reduce((a,l)=>a+l.n*l.price,0)}}
-function rList(){const r=$('#rRoute').value,who=$('#rWho').value;const out=[];
+function rList(){const r=$('#rRoute').value,who=$('#rWho').value,one=$('#rCust').value;const out=[];
+  if(one){const c=S.custs.find(x=>x.id===one);if(c){const R=receiptLines(c);if(R.lines.length)out.push({c,rt:routes().find(x=>x.id===c.r)||{id:c.r,name:c.r},R})}return out}
   for(const rt of routes()){if(r!=='*'&&rt.id!==r)continue;for(const c of custsOf(rt.id,true)){const R=receiptLines(c);if(!R.lines.length)continue;if(who==='unpaid'&&od(c.id).paid)continue;out.push({c,rt,R})}}return out}
 function paragonPdf(list,big){
   const[y,mo]=ym(),last=new Date(y,mo,0).getDate()+'.'+mo+'.'+y,kc=v=>String(v),k=big?1.42:1,f=v=>+(v*k).toFixed(1);
@@ -475,7 +499,7 @@ function paragonPdf(list,big){
     {text:'zjednodušený daňový doklad č.',fontSize:f(5.5),margin:[0,f(1),0,f(2)]},
     {table:{widths:[f(22),'*',f(34)],heights:[f(11),...Array(Math.max(11,R.pl.length)).fill(f(11.8))],body:[
       [{text:'Množ.',fontSize:f(7),alignment:'center'},{text:'Druh zboží / % DPH',fontSize:f(7),alignment:'center'},{text:'Kč',fontSize:f(7),alignment:'center'}],
-      ...R.pl.map(l=>[{text:String(l.n),fontSize:f(9),alignment:'center'},{text:l.label,fontSize:f(8.5)},{text:kc(l.n*l.price),fontSize:f(9),alignment:'right'}]),
+      ...R.pl.map(l=>[{text:String(l.n),fontSize:f(9),alignment:'center'},{text:big?l.label:l.label.replace('Menu bez polévky','Bez polévky'),fontSize:big?f(8.5):7.6,noWrap:true},{text:kc(l.n*l.price),fontSize:f(9),alignment:'right'}]),
       ...Array(Math.max(0,11-R.pl.length)).fill(0).map(()=>['','',''])]},
      layout:{hLineWidth:(i,n)=>i===0||i===n.table.body.length?1.2:.5,vLineWidth:(i,n)=>i===0||i===3?1.2:.5,paddingTop:()=>f(1),paddingBottom:()=>0}},
     {columns:[{width:'*',text:''},{width:f(76),stack:[
@@ -485,7 +509,7 @@ function paragonPdf(list,big){
        layout:{hLineWidth:(i)=>i===1?.5:1.2,vLineWidth:()=>1.2,paddingTop:()=>f(1),paddingBottom:()=>f(1)}}]}]},
     {columns:[{text:'Razítko a podpis',fontSize:f(4),margin:[f(18),0,0,0]},{text:'Při reklamaci předložte tento paragon',fontSize:f(4),margin:[f(10),0,0,0]}],margin:[0,f(10),0,0]}],
     margin:big?[16,12,16,6]:[2,0,6,0]});
-  const n=big?2:3,per=n*n,H=big?408:262;
+  const n=big?2:3,per=n*n,H=big?408:258;
   const byRoute=[];for(const x of list){let g=byRoute.find(r=>r.id===x.rt.id);if(!g)byRoute.push(g={id:x.rt.id,items:[]});g.items.push(x)}
   const pages=[];for(const g of byRoute)for(let i=0;i<g.items.length;i+=per)pages.push(g.items.slice(i,i+per));
   const idx=[...Array(n).keys()];
@@ -599,7 +623,7 @@ document.addEventListener('click',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.paid){if(!S.ready)return;put(t.dataset.paid,{paid:t.checked});render()}
   if(t.dataset.pd){cDraft[t.dataset.pd][+t.dataset.pi]=+t.value||0}
-  if(['lRoute','lPer','lMode','lDay','rRoute','rWho','rStyle'].includes(t.id))render();
+  if(['lRoute','lPer','lMode','lDay','rRoute','rWho','rStyle','rCust'].includes(t.id))render();
   if(t.id==='kDay'){S.kDay=+t.value;render()}});
 $('#dirB').onclick=()=>{S.dir=S.dir==='down'?'right':'down';render()};
 $('#skipB').onclick=()=>{S.skip=!S.skip;render()};
