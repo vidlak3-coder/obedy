@@ -52,7 +52,7 @@ input,select{border:1px solid var(--line);background:var(--bg);border-radius:8px
 .sync.busy i{background:#ffd35a}.sync.err i{background:var(--acc)}
 </style>
 <header class="top">
-  <h1 style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:8px">Obědy <small style="font-size:11px;font-weight:400;opacity:.7">verze 14.12. B</small></h1>
+  <h1 style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:8px">Obědy <small style="font-size:11px;font-weight:400;opacity:.7">verze 14.12. C</small></h1>
   <nav class="tabs" id="tabs">
     <button data-v="entry" aria-current="true">Zadávání</button>
     <button data-v="kitchen">Kuchyň</button>
@@ -708,11 +708,12 @@ $('#mPrev').onclick=()=>guard(()=>step(-1));$('#mNext').onclick=()=>guard(()=>st
 $('#sbSave').onclick=saveAll;$('#sbDrop').onclick=()=>guard(()=>{});
 window.addEventListener('beforeunload',e=>{if(S.draft.size){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();if($('#modal').classList.contains('hide'))saveAll();return}
+  if((e.ctrlKey||e.metaKey)&&(e.code==='KeyS'||String(e.key).toLowerCase()==='s')){e.preventDefault();if($('#modal').classList.contains('hide'))saveAll();return}
   if(!$('#modal').classList.contains('hide')){if(e.key==='Escape')$('#modal').classList.add('hide');if(e.key==='Enter'&&e.target.tagName==='INPUT')$('#eOk').click();return}
-  if(S.view!=='entry'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(S.view!=='entry')return;
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&String(e.key).toLowerCase()==='z'){const tg=e.target,txt=tg.tagName==='TEXTAREA'||(tg.tagName==='INPUT'&&/^(text|search|number|date|email|tel|password|)$/.test(tg.type||''));if(!txt){e.preventDefault();undo();return}}
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   const c=e.code;
-  if((e.ctrlKey||e.metaKey)&&c==='KeyZ'){e.preventDefault();undo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(c==='NumpadSubtract'){e.preventDefault();undo();return}
   if(c==='Escape'&&S.append){S.append=false;render();return}
